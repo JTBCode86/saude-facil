@@ -35,8 +35,11 @@ public class FarmaciaRepository : IFarmaciaRepository
     }
 
 
-    public void Atualizar(Farmacia farmacia) =>
+    public void Atualizar(Farmacia farmacia)
+    {
         _context.Farmacias.Update(farmacia);
+        _context.SaveChanges();
+    }
 
     public async Task<Farmacia?> ObterPorEmailAsync(string email)
     {

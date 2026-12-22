@@ -12,5 +12,5 @@ public class RemedioConsultaDto
     public string NomeFarmacia { get; set; } = string.Empty;
     public string BairroFarmacia { get; set; } = string.Empty;
     public string CategoriaNome { get; set; } = string.Empty;
-    public double MediaAvaliacoes { get; set; }
+    public double? MediaAvaliacoes { get; set; }
 }

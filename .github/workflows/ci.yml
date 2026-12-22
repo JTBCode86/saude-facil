@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Iniciar SQL Server isolado
+        shell: bash
+        run: |
+          password="$(openssl rand -hex 24)Aa1!"
+          echo "::add-mask::$password"
+          echo "SAUDEFACIL_TEST_SQLSERVER=Server=127.0.0.1,14339;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          docker run -d --name saude-facil-ci-sql -p 127.0.0.1:14339:1433 \
+            -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD="$password" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          for attempt in $(seq 1 36); do
+            if docker exec saude-facil-ci-sql /bin/bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" -b -o /dev/null'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "SQL Server não ficou pronto a tempo."
+          exit 1
+      - name: Testes .NET e SQL Server
+        run: dotnet test src/SaudeFacil/tests/SaudeFacil.UnitTests/SaudeFacil.UnitTests.csproj
+      - name: Testes do chat
+        run: node src/SaudeFacil/tests/chatbot.test.cjs
+      - name: Instalar testes de navegador
+        working-directory: src/SaudeFacil/tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Testes de navegação
+        shell: bash
+        run: |
+          export ConnectionStrings__DefaultConnection="$SAUDEFACIL_TEST_SQLSERVER;Database=SaudeFacilBrowserTest"
+          export ASPNETCORE_ENVIRONMENT=Development
+          export ASPNETCORE_URLS=http://127.0.0.1:18770
+          dotnet run --project src/SaudeFacil/src/SaudeFacil.WebUI -- --preparar-demo
+          dotnet run --no-build --project src/SaudeFacil/src/SaudeFacil.WebUI > "$RUNNER_TEMP/saude-facil-web.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18770/ > /dev/null; then ready=true; break; fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then cat "$RUNNER_TEMP/saude-facil-web.log"; exit 1; fi
+          npm --prefix src/SaudeFacil/tests/browser test
+      - name: Construir imagem
+        run: docker build -t saude-facil-ci .

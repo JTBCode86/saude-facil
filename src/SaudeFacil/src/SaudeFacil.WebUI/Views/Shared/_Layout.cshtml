@@ -163,8 +163,22 @@
                                     @if (User.IsInRole("Farmacia"))
                                     {
                                         <li>
+                                            <a class="dropdown-item py-2" asp-controller="Farmacia" asp-action="Produtos">
+                                                <i class="bi bi-box-seam me-2"></i> Meus Produtos
+                                            </a>
+                                        </li>
+                                        <li>
                                             <a class="dropdown-item py-2 text-teal fw-semibold" asp-controller="Farmacia" asp-action="ImportarProdutos">
                                                 <i class="bi bi-file-earmark-excel me-2"></i> Importar Estoque
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                    }
+                                    @if (User.IsInRole("Cliente"))
+                                    {
+                                        <li>
+                                            <a class="dropdown-item py-2" asp-controller="Carrinho" asp-action="MeusPedidos">
+                                                <i class="bi bi-receipt me-2"></i> Meus Pedidos
                                             </a>
                                         </li>
                                         <li><hr class="dropdown-divider"></li>
@@ -267,6 +281,7 @@
     <partial name="_Chatbot" />
 
     <!-- RENDERIZAÇÃO DAS SEÇÕES DE SCRIPT DAS VIEWS -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 
 </body>

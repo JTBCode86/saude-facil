@@ -63,6 +63,8 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+node_modules/
+playwright-report/
 
 # ==========================================
 # 5. Bases de Dados Locais e Chaves

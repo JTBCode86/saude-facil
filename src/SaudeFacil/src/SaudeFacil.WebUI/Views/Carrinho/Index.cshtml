@@ -87,6 +87,17 @@
                         </h5>
 
                         <form asp-controller="Carrinho" asp-action="FinalizarPedido" method="post">
+                            <div class="alert alert-warning">
+                                Pagamento simulado: nenhuma cobrança será realizada.
+                                O valor final é calculado com os preços atuais ao confirmar.
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="confirmouSimulacaoReceita" value="true" id="simulacaoReceita" />
+                                <label class="form-check-label" for="simulacaoReceita">
+                                    Se o pedido incluir medicamento que exige receita, confirmo que esta é uma simulação educativa.
+                                    Nenhuma receita é enviada ou verificada. Não use dados reais.
+                                </label>
+                            </div>
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold text-muted">Tipo de Entrega</label>
                                 <select name="tipoEntrega" id="selectTipoEntrega" class="form-select" onchange="calcularTotais()">

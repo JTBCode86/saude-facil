@@ -54,4 +54,21 @@ public class Remedio
         if (quantidade <= 0) throw new ArgumentException("Quantidade deve ser maior que zero.");
         Estoque += quantidade;
     }
+
+    public void AtualizarDados(string nome, string? descricao, decimal preco, int estoque, bool exigeReceita)
+    {
+        if (string.IsNullOrWhiteSpace(nome) || nome.Trim().Length > 100)
+            throw new ArgumentException("Nome inválido.");
+        if (preco <= 0 || preco > 99999999.99m || preco != decimal.Round(preco, 2))
+            throw new ArgumentException("Preço inválido.");
+        if (estoque < 0) throw new ArgumentException("Estoque inválido.");
+
+        Nome = nome.Trim();
+        Descricao = descricao?.Trim();
+        Preco = preco;
+        Estoque = estoque;
+        ExigeReceita = exigeReceita;
+    }
+
+    public void Desativar() => Ativo = false;
 }

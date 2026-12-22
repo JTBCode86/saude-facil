@@ -1,0 +1,29 @@
+@model IEnumerable<SaudeFacil.Domain.Entities.Pedido>
+@{
+    ViewData["Title"] = "Meus Pedidos";
+}
+
+<div class="container py-3">
+    <h2 class="fw-bold text-teal mb-4">Meus Pedidos</h2>
+    <p class="text-muted">Pedidos e pagamentos são simulações educativas.</p>
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Você ainda não fez nenhum pedido.</div>
+    }
+    @foreach (var pedido in Model)
+    {
+        <div class="card shadow-sm border-0 rounded-3 mb-3">
+            <div class="card-body">
+                <h3 class="h5">Pedido #@pedido.Numero</h3>
+                <p class="text-muted">Data (UTC): @pedido.DataPedido.ToString("dd/MM/yyyy HH:mm") · Status: @pedido.Status</p>
+                <ul>
+                    @foreach (var item in pedido.Itens)
+                    {
+                        <li>@item.NomeProduto — @item.Quantidade × @item.PrecoUnitario.ToString("C")</li>
+                    }
+                </ul>
+                <p class="mb-0 fw-bold">Total: @pedido.ValorTotal.ToString("C")</p>
+            </div>
+        </div>
+    }
+</div>

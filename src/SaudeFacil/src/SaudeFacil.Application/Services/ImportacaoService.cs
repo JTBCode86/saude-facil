@@ -1,98 +1,144 @@
-﻿using ClosedXML.Excel;
+using System.IO.Compression;
+using System.Globalization;
+using System.Xml;
+using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
 using Microsoft.AspNetCore.Http;
 using SaudeFacil.Application.Interfaces;
+using SaudeFacil.Application.DTOs;
 using SaudeFacil.Domain.Entities;
-using SaudeFacil.Domain.Interfaces; // Namespace dos repositórios
+using SaudeFacil.Domain.Interfaces;
 
 namespace SaudeFacil.Application.Services;
 
 public class ImportacaoService : IImportacaoService
 {
+    private const long TamanhoMaximo = 5 * 1024 * 1024;
+    private const long TamanhoDescompactadoMaximo = 50 * 1024 * 1024;
+    private const int MaximoLinhas = 5000;
+    private static readonly string[] Cabecalho = { "Nome", "Categoria", "Descricao", "Preco", "Estoque", "ExigeReceita" };
     private readonly IRemedioRepository _remedioRepository;
-    private readonly ICategoriaRepository _categoriaRepository;
-
-    public ImportacaoService(IRemedioRepository remedioRepository, ICategoriaRepository categoriaRepository)
+    public ImportacaoService(IRemedioRepository remedioRepository)
     {
         _remedioRepository = remedioRepository;
-        _categoriaRepository = categoriaRepository;
     }
 
     public async Task<(int totalProcessados, List<string> erros)> ImportarRemediosExcelAsync(Guid farmaciaId, IFormFile arquivo)
     {
-        var erros = new List<string>();
-        int totalProcessados = 0;
+        var previa = await PrevisualizarAsync(arquivo);
+        if (previa.Produtos.Count > 0)
+            await _remedioRepository.ImportarProdutosAsync(farmaciaId, previa.Produtos);
+        return (previa.Produtos.Count, previa.Erros);
+    }
 
+    public Task<PreviaImportacaoDto> PrevisualizarAsync(IFormFile arquivo)
+    {
+        return Task.FromResult(LerPlanilha(arquivo));
+    }
+
+    private static PreviaImportacaoDto LerPlanilha(IFormFile arquivo)
+    {
         if (arquivo == null || arquivo.Length == 0)
-        {
-            erros.Add("O arquivo enviado está vazio.");
-            return (0, erros);
-        }
-
-        var categorias = await _categoriaRepository.ObterTodasAsync();
+            return new() { Erros = new() { "O arquivo enviado está vazio." } };
+        if (arquivo.Length > TamanhoMaximo)
+            return new() { Erros = new() { "O arquivo deve ter no máximo 5 MB." } };
+        if (!string.Equals(Path.GetExtension(arquivo.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            return new() { Erros = new() { "Envie um arquivo .xlsx." } };
 
         using var stream = arquivo.OpenReadStream();
-        using var workbook = new XLWorkbook(stream);
-        var worksheet = workbook.Worksheet(1);
-        var rows = worksheet.RowsUsed().Skip(1); // Pula cabeçalho
+        XLWorkbook workbook;
+        try
+        {
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true))
+            {
+                if (zip.Entries.Count > 10000)
+                    return new() { Erros = new() { "O arquivo contém muitos itens compactados." } };
+                long total = 0;
+                foreach (var entry in zip.Entries)
+                {
+                    if (entry.Length > TamanhoDescompactadoMaximo - total)
+                        return new() { Erros = new() { "O conteúdo descompactado excede 50 MB." } };
+                    total += entry.Length;
+                }
+            }
+            stream.Position = 0;
+            workbook = new XLWorkbook(stream);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or OpenXmlPackageException or XmlException or FormatException or ArgumentException)
+        {
+            return new() { Erros = new() { "Não foi possível ler o arquivo. Verifique se é uma planilha .xlsx válida." } };
+        }
 
-        int linhaAtual = 2;
-        var novosRemedios = new List<Remedio>();
+        using (workbook)
+        {
+            if (!workbook.Worksheets.Any())
+                return new() { Erros = new() { "A planilha não contém uma folha de trabalho." } };
 
+            var worksheet = workbook.Worksheet(1);
+            for (var i = 0; i < Cabecalho.Length; i++)
+            {
+                if (!string.Equals(worksheet.Cell(1, i + 1).GetString().Trim(), Cabecalho[i], StringComparison.OrdinalIgnoreCase))
+                    return new() { Erros = new() { "Cabeçalho inválido. Use: Nome, Categoria, Descricao, Preco, Estoque, ExigeReceita." } };
+            }
+
+            var rows = worksheet.RowsUsed().Where(row => row.RowNumber() > 1).Take(MaximoLinhas + 1).ToList();
+            if (rows.Count > MaximoLinhas)
+                return new() { Erros = new() { "A planilha deve ter no máximo 5.000 linhas de produtos." } };
+
+            return LerLinhas(rows);
+        }
+    }
+
+    private static PreviaImportacaoDto LerLinhas(List<IXLRow> rows)
+    {
+        var resultado = new PreviaImportacaoDto();
         foreach (var row in rows)
         {
+            string nome;
+            string categoriaNome;
+            string descricao;
+            decimal preco;
+            int estoque;
+            string receita;
             try
             {
-                string nome = row.Cell(1).GetValue<string>().Trim();
-                string categoriaNome = row.Cell(2).GetValue<string>().Trim();
-                string descricao = row.Cell(3).GetValue<string>().Trim();
-                decimal preco = row.Cell(4).GetValue<decimal>();
-                int estoque = row.Cell(5).GetValue<int>();
-                string exigeReceitaStr = row.Cell(6).GetValue<string>().Trim().ToUpper();
-
-                if (string.IsNullOrWhiteSpace(nome))
+                nome = row.Cell(1).GetValue<string>().Trim();
+                categoriaNome = row.Cell(2).GetValue<string>().Trim();
+                descricao = row.Cell(3).GetValue<string>().Trim();
+                var precoCell = row.Cell(4);
+                if (precoCell.DataType == XLDataType.Text)
                 {
-                    erros.Add($"Linha {linhaAtual}: Nome do medicamento é obrigatório.");
-                    linhaAtual++;
-                    continue;
+                    var textoPreco = precoCell.GetString().Trim().Replace(',', '.');
+                    if (!decimal.TryParse(textoPreco, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+                        CultureInfo.InvariantCulture, out preco))
+                        throw new FormatException();
                 }
-
-                var categoria = categorias.FirstOrDefault(c => c.Nome.Equals(categoriaNome, StringComparison.OrdinalIgnoreCase));
-                if (categoria == null)
+                else
                 {
-                    categoria = new Categoria(categoriaNome, "Categoria gerada via importação");
-                    await _categoriaRepository.AdicionarAsync(categoria);
-                    categorias.Add(categoria);
+                    preco = precoCell.GetValue<decimal>();
                 }
-
-                bool exigeReceita = exigeReceitaStr == "SIM" || exigeReceitaStr == "TRUE" || exigeReceitaStr == "1";
-
-                var remedio = new Remedio(
-                    farmaciaId,
-                    categoria.Id,
-                    nome,
-                    descricao,
-                    preco,
-                    estoque,
-                    imagemUrl: null,
-                    exigeReceita: exigeReceita
-                );
-
-                novosRemedios.Add(remedio);
-                totalProcessados++;
+                estoque = row.Cell(5).GetValue<int>();
+                receita = row.Cell(6).GetValue<string>().Trim().ToUpperInvariant();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is InvalidCastException or FormatException or ArgumentException or OverflowException)
             {
-                erros.Add($"Linha {linhaAtual}: Erro ao ler dados ({ex.Message}).");
+                resultado.Erros.Add($"Linha {row.RowNumber()}: dados inválidos.");
+                continue;
             }
 
-            linhaAtual++;
+            if (string.IsNullOrWhiteSpace(nome) || nome.Length > 100 ||
+                string.IsNullOrWhiteSpace(categoriaNome) || categoriaNome.Length > 100 ||
+                preco <= 0 || preco > 99999999.99m || preco != decimal.Round(preco, 2) || estoque < 0 ||
+                receita is not ("SIM" or "NÃO" or "NAO" or "TRUE" or "FALSE" or "1" or "0"))
+            {
+                resultado.Erros.Add($"Linha {row.RowNumber()}: verifique nome, categoria, preço, estoque e ExigeReceita.");
+                continue;
+            }
+
+            resultado.Produtos.Add(new ProdutoImportacao(row.RowNumber(), nome, categoriaNome, descricao,
+                preco, estoque, receita is "SIM" or "TRUE" or "1"));
         }
 
-        if (novosRemedios.Any())
-        {
-            await _remedioRepository.AdicionarEmLoteAsync(novosRemedios);
-        }
-
-        return (totalProcessados, erros);
+        return resultado;
     }
 }

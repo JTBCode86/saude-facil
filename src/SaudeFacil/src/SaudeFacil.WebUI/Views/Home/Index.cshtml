@@ -24,72 +24,20 @@
 <div class="mb-5">
     <h3 class="fw-bold text-dark mb-3"><i class="bi bi-shop me-2 text-teal"></i>Farmácias em Destaque no seu Bairro</h3>
     <div class="row g-3">
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="bg-light p-3 rounded-circle text-teal"><i class="bi bi-building fs-3"></i></div>
-                    <div>
-                        <h6 class="fw-bold mb-0">Farmácia Saúde & Cia</h6>
-                        <small class="text-muted">Bela Vista - São Paulo</small>
+        @foreach (var farmacia in (IEnumerable<SaudeFacil.Application.DTOs.FarmaciaDto>)ViewBag.Farmacias)
+        {
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="bg-light p-3 rounded-circle text-teal"><i class="bi bi-building fs-3"></i></div>
+                        <div>
+                            <h6 class="fw-bold mb-0">@farmacia.NomeFantasia</h6>
+                            <small class="text-muted">@farmacia.Bairro - @farmacia.Cidade</small>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="bg-light p-3 rounded-circle text-teal"><i class="bi bi-building fs-3"></i></div>
-                    <div>
-                        <h6 class="fw-bold mb-0">Drogaria Popular do Bairro</h6>
-                        <small class="text-muted">Itaim Bibi - São Paulo</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="bg-light p-3 rounded-circle text-teal"><i class="bi bi-building fs-3"></i></div>
-                    <div>
-                        <h6 class="fw-bold mb-0">Pharma Viva</h6>
-                        <small class="text-muted">Pinheiros - São Paulo</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="bg-light p-3 rounded-circle text-teal"><i class="bi bi-building fs-3"></i></div>
-                    <div>
-                        <h6 class="fw-bold mb-0">Drogaria Pague Menos Bairro</h6>
-                        <small class="text-muted">Bela Vista - São Paulo</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="bg-light p-3 rounded-circle text-teal"><i class="bi bi-building fs-3"></i></div>
-                    <div>
-                        <h6 class="fw-bold mb-0">Farmácia Bem Estar</h6>
-                        <small class="text-muted">Vila Mariana - São Paulo</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="bg-light p-3 rounded-circle text-teal"><i class="bi bi-building fs-3"></i></div>
-                    <div>
-                        <h6 class="fw-bold mb-0">Drogaria Vida & Saúde</h6>
-                        <small class="text-muted">Santana - São Paulo</small>
-                    </div>
-                </div>
-            </div>
-        </div>
+        }
     </div>
 </div>
 

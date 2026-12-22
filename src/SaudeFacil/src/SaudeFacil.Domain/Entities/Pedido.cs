@@ -3,6 +3,7 @@
 public class Pedido
 {
     public Guid Id { get; private set; }
+    public long Numero { get; private set; }
     public Guid ClienteId { get; private set; }
     public DateTime DataPedido { get; private set; }
     public decimal ValorTotal { get; private set; }
@@ -35,10 +36,14 @@ public class Pedido
         if (remedio == null) throw new ArgumentNullException(nameof(remedio));
 
         remedio.DeduzirEstoque(quantidade);
-        var item = new ItemPedido(remedio.Id, quantidade, remedio.Preco);
+        var item = new ItemPedido(remedio.Id, remedio.Nome, quantidade, remedio.Preco);
         _itens.Add(item);
 
-        ValorTotal += item.SubTotal;
+        var subtotal = _itens.Sum(i => i.SubTotal);
+        var frete = TipoEntrega == "Delivery"
+            ? decimal.Round(subtotal * 0.05m, 2, MidpointRounding.AwayFromZero)
+            : 0m;
+        ValorTotal = subtotal + frete;
     }
 
     public void Concluir() => Status = "Concluido";

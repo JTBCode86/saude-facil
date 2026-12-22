@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SaudeFacil.Domain.Entities;
 using SaudeFacil.Domain.Interfaces;
+using SaudeFacil.Domain.Exceptions;
 using SaudeFacil.Infrastructure.Data;
 
 namespace SaudeFacil.Infrastructure.Repositories;
@@ -28,8 +29,18 @@ public class PedidoRepository : IPedidoRepository
             .OrderByDescending(p => p.DataPedido)
             .ToListAsync();
 
-    public async Task AdicionarAsync(Pedido pedido) =>
+    public async Task AdicionarAsync(Pedido pedido)
+    {
         await _context.Pedidos.AddAsync(pedido);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new DomainException("O estoque foi alterado. Atualize o carrinho e tente novamente.", ex);
+        }
+    }
 
     public void Atualizar(Pedido pedido) =>
         _context.Pedidos.Update(pedido);

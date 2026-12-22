@@ -31,7 +31,7 @@ public class RemedioService : IRemedioService
             NomeFarmacia = r.Farmacia?.NomeFantasia ?? string.Empty,
             BairroFarmacia = r.Farmacia?.Endereco?.Bairro ?? string.Empty,
             CategoriaNome = r.Categoria?.Nome ?? string.Empty,
-            MediaAvaliacoes = CalcularMediaAvaliacao(r) // r.Avaliacoes.Any() ? r.Avaliacoes.Average(a => a.Nota) : 4.5
+            MediaAvaliacoes = CalcularMediaAvaliacao(r)
         });
     }
 
@@ -52,7 +52,7 @@ public class RemedioService : IRemedioService
             NomeFarmacia = r.Farmacia?.NomeFantasia ?? string.Empty,
             BairroFarmacia = r.Farmacia?.Endereco?.Bairro ?? string.Empty,
             CategoriaNome = r.Categoria?.Nome ?? string.Empty,
-            MediaAvaliacoes = CalcularMediaAvaliacao(r) //r.Avaliacoes.Any() ? r.Avaliacoes.Average(a => a.Nota) : 4.5
+            MediaAvaliacoes = CalcularMediaAvaliacao(r)
         };
     }
 
@@ -71,17 +71,43 @@ public class RemedioService : IRemedioService
         await _remedioRepository.AdicionarEmLoteAsync(remedios);
     }
 
-    // Método auxiliar para calcular a média real ou gerar uma nota dinâmica baseada no ID
-    private double CalcularMediaAvaliacao(Remedio r)
+    public Task<IEnumerable<Remedio>> ObterProdutosDaFarmaciaAsync(Guid farmaciaId) =>
+        _remedioRepository.ObterPorFarmaciaIdAsync(farmaciaId);
+
+    public async Task<Remedio?> ObterProdutoDaFarmaciaAsync(Guid farmaciaId, Guid produtoId)
+    {
+        var produto = await _remedioRepository.ObterPorIdAsync(produtoId);
+        return produto?.FarmaciaId == farmaciaId ? produto : null;
+    }
+
+    public async Task<bool> AtualizarProdutoAsync(Guid farmaciaId, EditarProdutoDto dto)
+    {
+        var produto = await ObterProdutoDaFarmaciaAsync(farmaciaId, dto.Id);
+        if (produto == null || !produto.Ativo) return false;
+        if (dto.Preco != decimal.Round(dto.Preco, 2))
+            throw new DomainException("O preço deve ter no máximo duas casas decimais.");
+        produto.AtualizarDados(dto.Nome, dto.Descricao, dto.Preco, dto.Estoque, dto.ExigeReceita);
+        await _remedioRepository.SalvarAlteracoesAsync(produto, dto.EstoqueOriginal);
+        return true;
+    }
+
+    public async Task<bool> DesativarProdutoAsync(Guid farmaciaId, Guid produtoId)
+    {
+        var produto = await ObterProdutoDaFarmaciaAsync(farmaciaId, produtoId);
+        if (produto == null || !produto.Ativo) return false;
+        var estoqueOriginal = produto.Estoque;
+        produto.Desativar();
+        await _remedioRepository.SalvarAlteracoesAsync(produto, estoqueOriginal);
+        return true;
+    }
+
+    private static double? CalcularMediaAvaliacao(Remedio r)
     {
         if (r.Avaliacoes != null && r.Avaliacoes.Any())
         {
             return Math.Round(r.Avaliacoes.Average(a => a.Nota), 1);
         }
 
-        // Gera uma nota dinâmica e fixa por produto entre 4.0 e 5.0 usando o Hash do ID
-        int hash = Math.Abs(r.Id.GetHashCode());
-        double notaFicticia = 4.0 + (hash % 11) * 0.1; // Ex: 4.0, 4.1, 4.2 ... 5.0
-        return Math.Round(notaFicticia, 1);
+        return null;
     }
 }

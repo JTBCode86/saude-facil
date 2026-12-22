@@ -10,8 +10,10 @@ public interface IRemedioRepository
     Task<IEnumerable<Remedio>> ObterPorFarmaciaIdAsync(Guid farmaciaId);
     Task AdicionarAsync(Remedio remedio);
     void Atualizar(Remedio remedio);
+    Task SalvarAlteracoesAsync(Remedio remedio, int estoqueOriginal);
     Task AdicionarAvaliacaoAsync(Avaliacao avaliacao);
 
     Task AdicionarEmLoteAsync(IEnumerable<Remedio> remedios);
+    Task ImportarProdutosAsync(Guid farmaciaId, IReadOnlyList<ProdutoImportacao> produtos);
 
 }
