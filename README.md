@@ -59,6 +59,8 @@ O comércio farmacêutico de bairro muitas vezes enfrenta desafios de visibilida
      pelo banco de dados. Pedidos antigos recebem números na migração, sem
      garantia de ordem cronológica; a sequência pode conter lacunas. A
      integração com um provedor de pagamentos ainda não está implementada.
+   - Alterações concorrentes de estoque, preço, disponibilidade ou exigência
+     de receita durante a finalização impedem o pedido; atualize e tente novamente.
    - Simulação educativa para medicamentos que exigem receita: nenhuma receita
      é enviada, armazenada ou validada.
 

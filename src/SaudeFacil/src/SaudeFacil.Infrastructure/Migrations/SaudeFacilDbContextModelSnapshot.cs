@@ -220,6 +220,7 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("Ativo")
+                        .IsConcurrencyToken()
                         .HasColumnType("bit");
 
                     b.Property<int>("CategoriaId")
@@ -233,6 +234,7 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<bool>("ExigeReceita")
+                        .IsConcurrencyToken()
                         .HasColumnType("bit");
 
                     b.Property<Guid>("FarmaciaId")
@@ -246,6 +248,7 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .HasColumnType("varchar(100)");
 
                     b.Property<decimal>("Preco")
+                        .IsConcurrencyToken()
                         .HasColumnType("decimal(10,2)");
 
                     b.HasKey("Id");
