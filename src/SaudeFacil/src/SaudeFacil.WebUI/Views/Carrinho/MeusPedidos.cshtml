@@ -15,14 +15,19 @@
         <div class="card shadow-sm border-0 rounded-3 mb-3">
             <div class="card-body">
                 <h3 class="h5">Pedido #@pedido.Numero</h3>
-                <p class="text-muted">Data (UTC): @pedido.DataPedido.ToString("dd/MM/yyyy HH:mm") · Status: @pedido.Status</p>
-                <ul>
-                    @foreach (var item in pedido.Itens)
-                    {
-                        <li>@item.NomeProduto — @item.Quantidade × @item.PrecoUnitario.ToString("C")</li>
-                    }
-                </ul>
-                <p class="mb-0 fw-bold">Total: @pedido.ValorTotal.ToString("C")</p>
+                <p class="text-muted">Data (UTC): @pedido.DataPedido.ToString("dd/MM/yyyy HH:mm") · Status: @(pedido.Status == "Concluido" ? "Concluído" : pedido.Status)</p>
+                @foreach (var parte in pedido.Farmacias)
+                {
+                    <p class="mb-1 fw-semibold">@parte.Farmacia.NomeFantasia: @(parte.Status == "Concluido" ? "Concluído" : parte.Status)</p>
+                    <ul>
+                        @foreach (var item in pedido.Itens.Where(i => i.Remedio.FarmaciaId == parte.FarmaciaId))
+                        {
+                            <li>@item.NomeProduto — @item.Quantidade × @item.PrecoUnitario.ToString("C")</li>
+                        }
+                    </ul>
+                }
+                <p class="mb-0 fw-bold">Total original: @pedido.ValorTotal.ToString("C")</p>
+                <small class="text-muted">O total original não é recalculado após cancelamentos. Nenhuma cobrança é realizada.</small>
             </div>
         </div>
     }

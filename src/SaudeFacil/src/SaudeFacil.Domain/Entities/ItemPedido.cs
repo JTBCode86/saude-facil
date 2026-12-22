@@ -26,4 +26,10 @@ public class ItemPedido
         Quantidade = quantidade;
         PrecoUnitario = precoUnitario;
     }
+
+    public ItemPedido(Remedio remedio, int quantidade)
+        : this(remedio.Id, remedio.Nome, quantidade, remedio.Preco)
+    {
+        Remedio = remedio;
+    }
 }

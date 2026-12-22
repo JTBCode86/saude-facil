@@ -38,6 +38,220 @@ public class SqlServerIntegrationTests
     }
 
     [SqlServerFact]
+    public async Task MigracaoCriaPartesAntigasSemAlterarEstoqueOuStatus()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.GetService<IMigrator>().MigrateAsync("20261222012245_PreservarNomeItemPedido");
+            await DbInitializer.SeedAsync(db);
+            var produtos = await db.Remedios.AsNoTracking().ToListAsync();
+            var primeiro = produtos.First();
+            var segundo = produtos.First(p => p.FarmaciaId != primeiro.FarmaciaId);
+            var clienteId = Guid.NewGuid();
+            var pedidoPendente = Guid.NewGuid();
+            var pedidoConcluido = Guid.NewGuid();
+            var pedidoCancelado = Guid.NewGuid();
+            await db.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO Clientes (Id, Nome, Cpf, Email, SenhaHash, SenhaProtegida, CEP, Logradouro, Numero, Bairro, Cidade, Estado, DataCadastro)
+                VALUES ({clienteId}, 'Cliente', '12345678900', 'cliente@example.com', 'hash', 1, '12345678', 'Rua', '1', 'Centro', 'Cidade', 'SP', GETUTCDATE());
+                INSERT INTO Pedidos (Id, ClienteId, DataPedido, ValorTotal, TipoEntrega, FormaPagamento, Status)
+                VALUES ({pedidoPendente}, {clienteId}, GETUTCDATE(), 20, 'Retirada', 'PIX', 'Pendente'),
+                       ({pedidoConcluido}, {clienteId}, GETUTCDATE(), 10, 'Retirada', 'PIX', 'Concluido'),
+                       ({pedidoCancelado}, {clienteId}, GETUTCDATE(), 10, 'Retirada', 'PIX', 'Cancelado');
+                INSERT INTO ItemPedido (Id, PedidoId, RemedioId, NomeProduto, Quantidade, PrecoUnitario)
+                VALUES ({Guid.NewGuid()}, {pedidoPendente}, {primeiro.Id}, 'A', 1, 10),
+                       ({Guid.NewGuid()}, {pedidoPendente}, {primeiro.Id}, 'A', 1, 10),
+                       ({Guid.NewGuid()}, {pedidoPendente}, {segundo.Id}, 'B', 1, 10),
+                       ({Guid.NewGuid()}, {pedidoConcluido}, {primeiro.Id}, 'A', 1, 10),
+                       ({Guid.NewGuid()}, {pedidoCancelado}, {segundo.Id}, 'B', 1, 10);");
+            await db.Database.MigrateAsync();
+            db.ChangeTracker.Clear();
+            var pedidos = (await new PedidoRepository(db).ObterPorClienteIdAsync(clienteId)).ToList();
+            Assert.Equal(2, pedidos.Single(p => p.Id == pedidoPendente).Farmacias.Count);
+            Assert.All(pedidos.Single(p => p.Id == pedidoPendente).Farmacias, f => Assert.Equal("Pendente", f.Status));
+            Assert.Equal("Concluido", Assert.Single(pedidos.Single(p => p.Id == pedidoConcluido).Farmacias).Status);
+            Assert.Equal("Cancelado", Assert.Single(pedidos.Single(p => p.Id == pedidoCancelado).Farmacias).Status);
+            Assert.Equal(primeiro.Estoque, (await db.Remedios.SingleAsync(r => r.Id == primeiro.Id)).Estoque);
+            Assert.Equal(segundo.Estoque, (await db.Remedios.SingleAsync(r => r.Id == segundo.Id)).Estoque);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    public async Task FarmaciasFiltradasFinalizamConcorrentementeSemPerderStatusOuDuplicarDevolucao()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await DbInitializer.SeedAsync(db);
+            var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash", null,
+                new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP"));
+            db.Clientes.Add(cliente);
+            var produtos = await db.Remedios.ToListAsync();
+            var primeiro = produtos.First();
+            var segundo = produtos.First(p => p.FarmaciaId != primeiro.FarmaciaId);
+            var estoquePrimeiro = primeiro.Estoque;
+            var estoqueSegundo = segundo.Estoque;
+            var pedido = new Pedido(cliente.Id, "Retirada", "PIX");
+            pedido.AdicionarItem(primeiro, 2);
+            pedido.AdicionarItem(segundo, 1);
+            await new PedidoRepository(db).AdicionarAsync(pedido);
+            db.ChangeTracker.Clear();
+
+            var consulta = (await new PedidoRepository(db).ObterPorFarmaciaIdAsync(primeiro.FarmaciaId)).Single();
+            Assert.Equal(primeiro.Id, Assert.Single(consulta.Itens).RemedioId);
+            Assert.Equal(primeiro.FarmaciaId, Assert.Single(consulta.Farmacias).FarmaciaId);
+            Assert.False(await new PedidoRepository(db).FinalizarFarmaciaAsync(pedido.Id, Guid.NewGuid(), "Cancelado"));
+
+            await using var contexto1 = new SaudeFacilDbContext(options);
+            await using var contexto2 = new SaudeFacilDbContext(options);
+            var resultados = await Task.WhenAll(
+                new PedidoRepository(contexto1).FinalizarFarmaciaAsync(pedido.Id, primeiro.FarmaciaId, "Cancelado"),
+                new PedidoRepository(contexto2).FinalizarFarmaciaAsync(pedido.Id, segundo.FarmaciaId, "Concluido"));
+            Assert.All(resultados, Assert.True);
+            await using var repeticao = new SaudeFacilDbContext(options);
+            await Assert.ThrowsAsync<DomainException>(() =>
+                new PedidoRepository(repeticao).FinalizarFarmaciaAsync(pedido.Id, primeiro.FarmaciaId, "Cancelado"));
+
+            db.ChangeTracker.Clear();
+            var salvo = (await new PedidoRepository(db).ObterPorClienteIdAsync(cliente.Id)).Single();
+            Assert.Equal("Parcialmente concluído", salvo.Status);
+            Assert.Equal("Cancelado", salvo.Farmacias.Single(f => f.FarmaciaId == primeiro.FarmaciaId).Status);
+            Assert.Equal("Concluido", salvo.Farmacias.Single(f => f.FarmaciaId == segundo.FarmaciaId).Status);
+            Assert.Equal(estoquePrimeiro, (await db.Remedios.SingleAsync(r => r.Id == primeiro.Id)).Estoque);
+            Assert.Equal(estoqueSegundo - 1, (await db.Remedios.SingleAsync(r => r.Id == segundo.Id)).Estoque);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    public async Task FalhaAoDevolverEstoqueReverteCancelamento()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await DbInitializer.SeedAsync(db);
+            var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash", null,
+                new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP"));
+            db.Clientes.Add(cliente);
+            var produto = await db.Remedios.FirstAsync();
+            var estoque = produto.Estoque;
+            var pedido = new Pedido(cliente.Id, "Retirada", "PIX");
+            pedido.AdicionarItem(produto, 1);
+            await new PedidoRepository(db).AdicionarAsync(pedido);
+            await db.Database.ExecuteSqlRawAsync(@"
+                CREATE TRIGGER FalharDevolucao ON Remedios AFTER UPDATE AS
+                BEGIN
+                    THROW 50001, 'Falha de teste', 1;
+                END");
+            db.ChangeTracker.Clear();
+            await Assert.ThrowsAsync<DbUpdateException>(() =>
+                new PedidoRepository(db).FinalizarFarmaciaAsync(pedido.Id, produto.FarmaciaId, "Cancelado"));
+            db.ChangeTracker.Clear();
+            var salvo = (await new PedidoRepository(db).ObterPorClienteIdAsync(cliente.Id)).Single();
+            Assert.Equal("Pendente", salvo.Status);
+            Assert.Equal("Pendente", Assert.Single(salvo.Farmacias).Status);
+            Assert.Equal(estoque - 1, (await db.Remedios.SingleAsync(r => r.Id == produto.Id)).Estoque);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    public async Task CancelamentosConcorrentesDaMesmaFarmaciaDevolvemEstoqueUmaVez()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await DbInitializer.SeedAsync(db);
+            var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash", null,
+                new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP"));
+            db.Clientes.Add(cliente);
+            var produto = await db.Remedios.FirstAsync();
+            var estoqueOriginal = produto.Estoque;
+            var pedido = new Pedido(cliente.Id, "Retirada", "PIX");
+            pedido.AdicionarItem(produto, 1);
+            await new PedidoRepository(db).AdicionarAsync(pedido);
+
+            async Task<bool> Cancelar()
+            {
+                await using var contexto = new SaudeFacilDbContext(options);
+                try
+                {
+                    return await new PedidoRepository(contexto).FinalizarFarmaciaAsync(pedido.Id, produto.FarmaciaId, "Cancelado");
+                }
+                catch (DomainException ex)
+                {
+                    Assert.Contains("já foi finalizada", ex.Message);
+                    return false;
+                }
+            }
+
+            var resultados = await Task.WhenAll(Cancelar(), Cancelar());
+            Assert.Single(resultados, resultado => resultado);
+            db.ChangeTracker.Clear();
+            Assert.Equal(estoqueOriginal, (await db.Remedios.SingleAsync(r => r.Id == produto.Id)).Estoque);
+            Assert.Equal("Cancelado", (await db.Pedidos.SingleAsync(p => p.Id == pedido.Id)).Status);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    public async Task ConflitoDeEstoqueReverteStatusDaFarmaciaEDoPedido()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await DbInitializer.SeedAsync(db);
+            var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash", null,
+                new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP"));
+            db.Clientes.Add(cliente);
+            var produto = await db.Remedios.FirstAsync();
+            var pedido = new Pedido(cliente.Id, "Retirada", "PIX");
+            pedido.AdicionarItem(produto, 1);
+            await new PedidoRepository(db).AdicionarAsync(pedido);
+            db.ChangeTracker.Clear();
+
+            await using var desatualizado = new SaudeFacilDbContext(options);
+            var estoqueAntes = (await desatualizado.Remedios.SingleAsync(r => r.Id == produto.Id)).Estoque;
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE Remedios SET Estoque = Estoque + 1 WHERE Id = {produto.Id}");
+            await Assert.ThrowsAsync<DomainException>(() =>
+                new PedidoRepository(desatualizado).FinalizarFarmaciaAsync(pedido.Id, produto.FarmaciaId, "Cancelado"));
+
+            var salvo = (await new PedidoRepository(db).ObterPorClienteIdAsync(cliente.Id)).Single();
+            Assert.Equal("Pendente", salvo.Status);
+            Assert.Equal("Pendente", Assert.Single(salvo.Farmacias).Status);
+            Assert.Equal(estoqueAntes + 1, (await db.Remedios.SingleAsync(r => r.Id == produto.Id)).Estoque);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
     public async Task AtualizacaoDeBancoAnteriorPreservaLoginDoCliente()
     {
         var options = CriarOpcoes();

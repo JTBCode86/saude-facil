@@ -9,10 +9,12 @@ public class Pedido
     public decimal ValorTotal { get; private set; }
     public string TipoEntrega { get; private set; } // 'Entrega' ou 'Retirada'
     public string FormaPagamento { get; private set; }
-    public string Status { get; private set; } // 'Pendente', 'Concluido', 'Cancelado'
+    public string Status { get; private set; }
 
     private readonly List<ItemPedido> _itens = new();
     public IReadOnlyCollection<ItemPedido> Itens => _itens.AsReadOnly();
+    private readonly List<PedidoFarmacia> _farmacias = new();
+    public IReadOnlyCollection<PedidoFarmacia> Farmacias => _farmacias.AsReadOnly();
 
     private Pedido() { }
 
@@ -34,9 +36,13 @@ public class Pedido
     public void AdicionarItem(Remedio remedio, int quantidade)
     {
         if (remedio == null) throw new ArgumentNullException(nameof(remedio));
+        if (_farmacias.Any(f => f.Status != "Pendente"))
+            throw new Exceptions.DomainException("Não é possível adicionar itens a um pedido em andamento.");
 
         remedio.DeduzirEstoque(quantidade);
-        var item = new ItemPedido(remedio.Id, remedio.Nome, quantidade, remedio.Preco);
+        if (!_farmacias.Any(f => f.FarmaciaId == remedio.FarmaciaId))
+            _farmacias.Add(new PedidoFarmacia(Id, remedio.FarmaciaId));
+        var item = new ItemPedido(remedio, quantidade);
         _itens.Add(item);
 
         var subtotal = _itens.Sum(i => i.SubTotal);
@@ -46,6 +52,30 @@ public class Pedido
         ValorTotal = subtotal + frete;
     }
 
-    public void Concluir() => Status = "Concluido";
-    public void Cancelar() => Status = "Cancelado";
+    public void FinalizarFarmacia(Guid farmaciaId, string status)
+    {
+        var farmacia = _farmacias.SingleOrDefault(f => f.FarmaciaId == farmaciaId)
+            ?? throw new Exceptions.DomainException("Pedido não encontrado para esta farmácia.");
+        var itensFarmacia = _itens.Where(i => i.Remedio.FarmaciaId == farmaciaId)
+            .GroupBy(i => i.RemedioId).ToList();
+        if (status == "Cancelado")
+        {
+            foreach (var grupo in itensFarmacia)
+            {
+                if (grupo.Sum(i => (long)i.Quantidade) > int.MaxValue - grupo.First().Remedio.Estoque)
+                    throw new Exceptions.DomainException("O estoque excederia o limite permitido.");
+            }
+        }
+        farmacia.Finalizar(status);
+        if (status == "Cancelado")
+        {
+            foreach (var grupo in itensFarmacia)
+                grupo.First().Remedio.AdicionarEstoque((int)grupo.Sum(i => (long)i.Quantidade));
+        }
+
+        Status = _farmacias.Any(f => f.Status == "Pendente") ? "Pendente"
+            : _farmacias.All(f => f.Status == "Concluido") ? "Concluido"
+            : _farmacias.All(f => f.Status == "Cancelado") ? "Cancelado"
+            : "Parcialmente concluído";
+    }
 }

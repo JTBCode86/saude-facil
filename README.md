@@ -72,6 +72,12 @@ O comércio farmacêutico de bairro muitas vezes enfrenta desafios de visibilida
 6. **Módulo do Parceiro — Importação de Estoque em Lote:**
    - Upload de planilhas Excel (`.xlsx`) com validação de colunas (*Nome, Categoria, Descricao, Preco, Estoque, ExigeReceita*).
    - Consulta, edição e desativação dos produtos da própria farmácia.
+   - Acompanhamento dos próprios pedidos por farmácia, com conclusão ou
+     cancelamento definitivo; o cancelamento devolve somente os seus itens ao estoque.
+     Em pedidos com várias farmácias, cada uma gerencia sua parte. O status geral
+     permanece pendente até todas as partes terminarem e pode ser parcialmente concluído.
+     Pedidos antigos herdam o status anterior por farmácia, sem alterar o estoque.
+     O histórico mostra o valor original, sem recalcular cancelamentos.
    - Associação e bloqueio automático do ID do estabelecimento por meio de *Claims* de segurança.
 
 7. **Assistente Virtual Local:**

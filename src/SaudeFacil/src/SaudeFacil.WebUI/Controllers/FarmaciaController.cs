@@ -16,12 +16,40 @@ public class FarmaciaController : Controller
     private readonly IImportacaoService _importacaoService;
     private readonly IFarmaciaService _farmaciaService;
     private readonly IRemedioService _remedioService;
+    private readonly IPedidoService _pedidoService;
 
-    public FarmaciaController(IImportacaoService importacaoService, IFarmaciaService farmaciaService, IRemedioService remedioService)
+    public FarmaciaController(IImportacaoService importacaoService, IFarmaciaService farmaciaService, IRemedioService remedioService, IPedidoService pedidoService)
     {
         _importacaoService = importacaoService;
         _farmaciaService = farmaciaService;
         _remedioService = remedioService;
+        _pedidoService = pedidoService;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Pedidos()
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var farmaciaId))
+            return Challenge();
+        return View(await _pedidoService.ObterTodosPorFarmaciaAsync(farmaciaId));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> FinalizarPedido(Guid id, string status)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var farmaciaId))
+            return Challenge();
+        try
+        {
+            if (!await _pedidoService.FinalizarFarmaciaAsync(id, farmaciaId, status)) return NotFound();
+            TempData["Sucesso"] = "Pedido atualizado.";
+        }
+        catch (DomainException ex)
+        {
+            TempData["Erro"] = ex.Message;
+        }
+        return RedirectToAction(nameof(Pedidos));
     }
 
     [HttpGet]

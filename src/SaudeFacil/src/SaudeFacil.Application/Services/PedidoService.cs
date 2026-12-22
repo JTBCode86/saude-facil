@@ -69,4 +69,10 @@ public class PedidoService : IPedidoService
 
     public Task<IEnumerable<Pedido>> ObterTodosPorClienteAsync(Guid clienteId) =>
         _pedidoRepository.ObterPorClienteIdAsync(clienteId);
+
+    public Task<IEnumerable<Pedido>> ObterTodosPorFarmaciaAsync(Guid farmaciaId) =>
+        _pedidoRepository.ObterPorFarmaciaIdAsync(farmaciaId);
+
+    public Task<bool> FinalizarFarmaciaAsync(Guid pedidoId, Guid farmaciaId, string status) =>
+        _pedidoRepository.FinalizarFarmaciaAsync(pedidoId, farmaciaId, status);
 }
