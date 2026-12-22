@@ -48,6 +48,11 @@ O comércio farmacêutico de bairro muitas vezes enfrenta desafios de visibilida
 4. **Autenticação & Perfis Segregados:**
    - Login unificado para clientes e estabelecimentos.
    - Cadastro segregado para **Clientes** (dados pessoais e endereço de entrega) e **Farmácias** (dados corporativos e CNPJ).
+   - Limite de 10 envios de login por IP a cada janela de 10 minutos, incluindo
+     tentativas bem-sucedidas e inválidas. O limite é local à instância e reinicia
+     com a aplicação; usuários da mesma rede podem compartilhar o limite.
+     Atrás de proxy, o endereço visto pode ser o do proxy: para produção, configure
+     proxies confiáveis e um limitador compartilhado antes de depender dessa proteção.
 
 5. **Carrinho & Checkout Completo:**
    - Gestão de itens na sacola de compras persistida em sessão.
@@ -219,8 +224,11 @@ Na raiz do repositório, execute:
 ```powershell
 dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj
 node .\src\SaudeFacil\tests\chatbot.test.cjs
+dotnet build .\src\SaudeFacil\src\SaudeFacil.WebUI\SaudeFacil.WebUI.csproj
+node .\src\SaudeFacil\tests\login-rate-limit.test.cjs
 ```
 
+O teste de limite de login inicia uma instância temporária em uma porta local livre.
 Os testes de integração são ignorados se `SAUDEFACIL_TEST_SQLSERVER` não estiver
 definida. Para executá-los, configure essa variável com uma connection string
 de um SQL Server **exclusivo para testes**, cujo usuário possa criar e apagar
