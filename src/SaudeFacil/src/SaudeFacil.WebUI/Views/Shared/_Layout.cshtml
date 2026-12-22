@@ -163,6 +163,11 @@
                                     @if (User.IsInRole("Farmacia"))
                                     {
                                         <li>
+                                            <a class="dropdown-item py-2" asp-controller="Farmacia" asp-action="Pedidos">
+                                                <i class="bi bi-receipt me-2"></i> Pedidos
+                                            </a>
+                                        </li>
+                                        <li>
                                             <a class="dropdown-item py-2" asp-controller="Farmacia" asp-action="Produtos">
                                                 <i class="bi bi-box-seam me-2"></i> Meus Produtos
                                             </a>

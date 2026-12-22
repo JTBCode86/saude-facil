@@ -85,8 +85,51 @@ test('farmácia revisa importação e gerencia seus produtos', async ({ page, br
         form: { id: urlEdicao.split('/').pop(), __RequestVerificationToken: token }
     });
     expect(resposta.status()).toBe(404);
+
+    const clienteContexto = await browser.newContext();
+    const clientePagina = await clienteContexto.newPage();
+    const clienteEmail = `cliente-pedido-${identificador}@example.com`;
+    await clientePagina.goto(`${base}/Conta/CadastrarCliente`);
+    const clienteCampos = {
+        Nome: 'Cliente Teste', Cpf: identificador.slice(-11), Telefone: '11999999999',
+        Email: clienteEmail, Senha: 'ExemploTeste9!', Cep: '12345678', Logradouro: 'Rua Teste',
+        Numero: '1', Bairro: 'Centro', Cidade: 'Cidade', Estado: 'SP'
+    };
+    for (const [nome, valor] of Object.entries(clienteCampos))
+        await clientePagina.locator(`main input[name="${nome}"]`).fill(valor);
+    await clientePagina.getByRole('button', { name: 'Concluir Cadastro' }).click();
+    await clientePagina.getByPlaceholder('seuemail@exemplo.com').fill(clienteEmail);
+    await clientePagina.getByPlaceholder('Sua senha').fill(clienteCampos.Senha);
+    await clientePagina.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await clientePagina.goto(`${base}/Home/Buscar?termo=Produto%20Importado`);
+    await clientePagina.locator('form[action="/Carrinho/Adicionar"] button').first().click();
+    await clientePagina.goto(`${base}/Carrinho`);
+    await clientePagina.getByRole('button', { name: /Confirmar Pedido/ }).click();
+    await expect(clientePagina).toHaveURL(/\/Carrinho\/Confirmacao\//);
+
+    await page.goto(`${base}/Farmacia/Pedidos`);
+    const pedido = page.locator('.card').filter({ hasText: 'Produto Importado' });
+    await expect(pedido).toContainText('Pendente');
+    const pedidoId = await pedido.locator('input[name=id]').inputValue();
+    await outraPagina.goto(`${base}/Farmacia/Pedidos`);
+    await expect(outraPagina.locator('main')).not.toContainText('Produto Importado');
+    const outroToken = await outraPagina.locator('form[action="/Conta/Logout"] input[name=__RequestVerificationToken]').inputValue();
+    const tentativa = await outraPagina.request.post(`${base}/Farmacia/FinalizarPedido`, {
+        form: { id: pedidoId, status: 'Cancelado', __RequestVerificationToken: outroToken }
+    });
+    expect(tentativa.status()).toBe(404);
+    page.once('dialog', dialog => dialog.accept());
+    await pedido.getByRole('button', { name: 'Cancelar e devolver estoque' }).click();
+    await expect(page.locator('main')).toContainText('Pedido atualizado.');
+    await expect(page.locator('.card').filter({ hasText: 'Produto Importado' })).toContainText('Cancelado');
+    await clientePagina.goto(`${base}/Carrinho/MeusPedidos`);
+    await expect(clientePagina.locator('main')).toContainText('Farmácia Teste: Cancelado');
+    await clientePagina.goto(`${base}/Farmacia/Pedidos`);
+    await expect(clientePagina).toHaveURL(/\/Conta\/AcessoNegado/);
+    await clienteContexto.close();
     await outroContexto.close();
 
+    await page.goto(`${base}/Farmacia/Produtos`);
     await produto.getByRole('link', { name: 'Editar' }).click();
     await page.locator('input[name=Nome]').fill('Produto Editado');
     await page.locator('input[name=Estoque]').fill('7');

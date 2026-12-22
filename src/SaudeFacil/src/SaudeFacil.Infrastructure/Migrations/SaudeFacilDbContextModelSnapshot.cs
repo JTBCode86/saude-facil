@@ -194,7 +194,7 @@ namespace SaudeFacil.Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("TipoEntrega")
                         .IsRequired()
@@ -211,6 +211,25 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Pedidos", (string)null);
+                });
+
+            modelBuilder.Entity("SaudeFacil.Domain.Entities.PedidoFarmacia", b =>
+                {
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FarmaciaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("PedidoId", "FarmaciaId");
+
+                    b.HasIndex("FarmaciaId");
+
+                    b.ToTable("PedidoFarmacia", (string)null);
                 });
 
             modelBuilder.Entity("SaudeFacil.Domain.Entities.Remedio", b =>
@@ -415,6 +434,23 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SaudeFacil.Domain.Entities.PedidoFarmacia", b =>
+                {
+                    b.HasOne("SaudeFacil.Domain.Entities.Farmacia", "Farmacia")
+                        .WithMany()
+                        .HasForeignKey("FarmaciaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SaudeFacil.Domain.Entities.Pedido", null)
+                        .WithMany("Farmacias")
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Farmacia");
+                });
+
             modelBuilder.Entity("SaudeFacil.Domain.Entities.Remedio", b =>
                 {
                     b.HasOne("SaudeFacil.Domain.Entities.Categoria", "Categoria")
@@ -446,6 +482,8 @@ namespace SaudeFacil.Infrastructure.Migrations
 
             modelBuilder.Entity("SaudeFacil.Domain.Entities.Pedido", b =>
                 {
+                    b.Navigation("Farmacias");
+
                     b.Navigation("Itens");
                 });
 

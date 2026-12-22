@@ -52,6 +52,8 @@ public class Remedio
     public void AdicionarEstoque(int quantidade)
     {
         if (quantidade <= 0) throw new ArgumentException("Quantidade deve ser maior que zero.");
+        if (Estoque > int.MaxValue - quantidade)
+            throw new Exceptions.DomainException("O estoque excederia o limite permitido.");
         Estoque += quantidade;
     }
 

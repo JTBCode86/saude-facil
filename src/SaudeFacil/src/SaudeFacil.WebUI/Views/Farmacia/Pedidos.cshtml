@@ -1,0 +1,46 @@
+@model IEnumerable<SaudeFacil.Domain.Entities.Pedido>
+@{
+    ViewData["Title"] = "Pedidos da Farmácia";
+}
+
+<div class="container py-3">
+    <h2 class="fw-bold text-teal mb-4">Pedidos da Farmácia</h2>
+    <p class="text-muted">Pedidos e pagamentos são simulações educativas. Os valores exibidos correspondem apenas aos seus produtos, sem frete. Conclusão e cancelamento são definitivos.</p>
+    @if (TempData["Sucesso"] != null)
+    {
+        <div class="alert alert-success" role="status">@TempData["Sucesso"]</div>
+    }
+    @if (TempData["Erro"] != null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["Erro"]</div>
+    }
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Sua farmácia ainda não possui pedidos.</div>
+    }
+    @foreach (var pedido in Model)
+    {
+        var parte = pedido.Farmacias.Single();
+        <div class="card shadow-sm border-0 rounded-3 mb-3">
+            <div class="card-body">
+                <h3 class="h5">Pedido #@pedido.Numero</h3>
+                <p class="text-muted">Data (UTC): @pedido.DataPedido.ToString("dd/MM/yyyy HH:mm") · Status: @(parte.Status == "Concluido" ? "Concluído" : parte.Status) · @pedido.TipoEntrega</p>
+                <ul>
+                    @foreach (var item in pedido.Itens)
+                    {
+                        <li>@item.NomeProduto — @item.Quantidade × @item.PrecoUnitario.ToString("C")</li>
+                    }
+                </ul>
+                <p class="fw-bold">Subtotal: @pedido.Itens.Sum(i => i.SubTotal).ToString("C")</p>
+                @if (parte.Status == "Pendente")
+                {
+                    <form asp-action="FinalizarPedido" method="post" class="d-inline">
+                        <input type="hidden" name="id" value="@pedido.Id" />
+                        <button class="btn btn-sf-primary" type="submit" name="status" value="Concluido" onclick="return confirm('Concluir esta parte do pedido? Esta ação é definitiva.')">Concluir</button>
+                        <button class="btn btn-outline-danger" type="submit" name="status" value="Cancelado" onclick="return confirm('Cancelar esta parte e devolver o estoque? Esta ação é definitiva.')">Cancelar e devolver estoque</button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+</div>
