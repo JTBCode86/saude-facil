@@ -8,6 +8,8 @@ using SaudeFacil.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Identity;
 using SaudeFacil.Domain.Entities;
 using SaudeFacil.WebUI;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 var comando = args.Length == 1 && args[0] is "--migrar" or "--preparar-demo" or "--redefinir-senha-farmacia"
     ? args[0]
@@ -60,6 +62,30 @@ builder.Services.AddSession(options =>
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("login", context =>
+    {
+        var address = context.Connection.RemoteIpAddress;
+        var key = address?.IsIPv4MappedToIPv6 == true
+            ? address.MapToIPv4().ToString()
+            : address?.ToString() ?? "desconhecido";
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(10),
+            QueueLimit = 0
+        });
+    });
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await context.HttpContext.Response.WriteAsync("Muitas tentativas de login. Aguarde e tente novamente.", cancellationToken);
+    };
+});
 
 var app = builder.Build();
 
@@ -92,6 +118,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
+app.UseRateLimiter();
 
 // Middleware de Autenticação e Sessão (Ordem Importante!)
 app.UseSession();

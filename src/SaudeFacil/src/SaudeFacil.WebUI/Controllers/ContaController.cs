@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SaudeFacil.Application.DTOs;
 using SaudeFacil.Application.Interfaces;
 using SaudeFacil.Domain.Exceptions;
@@ -25,6 +26,7 @@ public class ContaController : Controller
     // POST: /Conta/Login
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("login")]
     public async Task<IActionResult> Login(LoginDto dto)
     {
         if (!ModelState.IsValid) return View(dto);
