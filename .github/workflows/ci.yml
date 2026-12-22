@@ -50,8 +50,8 @@ jobs:
           export ConnectionStrings__DefaultConnection="$SAUDEFACIL_TEST_SQLSERVER;Database=SaudeFacilBrowserTest"
           export ASPNETCORE_ENVIRONMENT=Development
           export ASPNETCORE_URLS=http://127.0.0.1:18770
-          dotnet run --project src/SaudeFacil/src/SaudeFacil.WebUI -- --preparar-demo
-          dotnet run --no-build --project src/SaudeFacil/src/SaudeFacil.WebUI > "$RUNNER_TEMP/saude-facil-web.log" 2>&1 &
+          dotnet run --no-launch-profile --project src/SaudeFacil/src/SaudeFacil.WebUI -- --preparar-demo
+          dotnet run --no-build --no-launch-profile --project src/SaudeFacil/src/SaudeFacil.WebUI > "$RUNNER_TEMP/saude-facil-web.log" 2>&1 &
           app_pid=$!
           trap 'kill "$app_pid" 2>/dev/null || true' EXIT
           ready=false
