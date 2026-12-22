@@ -14,5 +14,5 @@ public class FarmaciaDto
     public string Cidade { get; set; } = string.Empty;
     public double Latitude { get; set; }
     public double Longitude { get; set; }
-    public double DistanciaKm { get; set; }
+    public double? DistanciaKm { get; set; }
 }

@@ -10,6 +10,7 @@ namespace SaudeFacil.Infrastructure.Mappings
         {
             builder.ToTable("ItemPedido");
             builder.HasKey(i => i.Id);
+            builder.Property(i => i.NomeProduto).IsRequired().HasColumnType("varchar(100)");
 
             builder.Property(i => i.PrecoUnitario).HasColumnType("decimal(10,2)");
 

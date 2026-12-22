@@ -17,7 +17,7 @@ namespace SaudeFacil.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.15")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -95,6 +95,9 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("varchar(255)");
 
+                    b.Property<bool>("SenhaProtegida")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Telefone")
                         .HasColumnType("varchar(20)");
 
@@ -142,6 +145,10 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("NomeProduto")
+                        .IsRequired()
+                        .HasColumnType("varchar(100)");
+
                     b.Property<Guid>("PedidoId")
                         .HasColumnType("uniqueidentifier");
 
@@ -179,6 +186,12 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("varchar(30)");
 
+                    b.Property<long>("Numero")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Numero"));
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("varchar(20)");
@@ -193,6 +206,9 @@ namespace SaudeFacil.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ClienteId");
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
 
                     b.ToTable("Pedidos", (string)null);
                 });
@@ -213,6 +229,7 @@ namespace SaudeFacil.Infrastructure.Migrations
                         .HasColumnType("varchar(max)");
 
                     b.Property<int>("Estoque")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<bool>("ExigeReceita")

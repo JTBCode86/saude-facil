@@ -1,0 +1,38 @@
+@model SaudeFacil.Application.DTOs.PreviaImportacaoDto
+@{
+    ViewData["Title"] = "Prévia da Importação";
+}
+
+<div class="container py-3">
+    <h2 class="fw-bold text-teal mb-3">Prévia da Importação</h2>
+    <p>@Model.Produtos.Count produto(s) válido(s). Nenhum produto foi salvo ainda.</p>
+    @if (Model.Erros.Any())
+    {
+        <div class="alert alert-warning">
+            <p>As seguintes linhas não serão importadas:</p>
+            <ul class="mb-0">@foreach (var erro in Model.Erros) { <li>@erro</li> }</ul>
+        </div>
+    }
+    @if (Model.Produtos.Any())
+    {
+        <div class="table-responsive bg-white rounded-3 mb-3">
+            <table class="table">
+                <thead><tr><th>Linha</th><th>Produto</th><th>Categoria</th><th>Preço</th><th>Estoque</th></tr></thead>
+                <tbody>
+                @foreach (var produto in Model.Produtos)
+                {
+                    <tr><td>@produto.Linha</td><td>@produto.Nome</td><td>@produto.Categoria</td><td>@produto.Preco.ToString("C")</td><td>@produto.Estoque</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <form asp-action="ConfirmarImportacao" method="post" class="d-inline">
+            <button type="submit" class="btn btn-sf-primary">Confirmar importação dos produtos válidos</button>
+        </form>
+    }
+    else if (!Model.Erros.Any())
+    {
+        <div class="alert alert-info">A planilha não contém produtos para importar.</div>
+    }
+    <a asp-action="ImportarProdutos" class="btn btn-outline-secondary">Enviar outra planilha</a>
+</div>

@@ -10,6 +10,8 @@ public class PedidoMapping : IEntityTypeConfiguration<Pedido>
     {
         builder.ToTable("Pedidos");
         builder.HasKey(p => p.Id);
+        builder.Property(p => p.Numero).UseIdentityColumn();
+        builder.HasIndex(p => p.Numero).IsUnique();
 
         builder.Property(p => p.ValorTotal).HasColumnType("decimal(10,2)");
         builder.Property(p => p.TipoEntrega).HasColumnType("varchar(20)");

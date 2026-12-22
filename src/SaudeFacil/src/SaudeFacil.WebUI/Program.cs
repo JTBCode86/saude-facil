@@ -7,8 +7,12 @@ using SaudeFacil.Infrastructure.Data;
 using SaudeFacil.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Identity;
 using SaudeFacil.Domain.Entities;
+using SaudeFacil.WebUI;
 
-var builder = WebApplication.CreateBuilder(args);
+var comando = args.Length == 1 && args[0] is "--migrar" or "--preparar-demo" or "--redefinir-senha-farmacia"
+    ? args[0]
+    : null;
+var builder = WebApplication.CreateBuilder(comando == null ? args : Array.Empty<string>());
 
 // 1. Configuração do DbContext (Entity Framework)
 builder.Services.AddDbContext<SaudeFacilDbContext>(options =>
@@ -28,6 +32,7 @@ builder.Services.AddScoped<IRemedioService, RemedioService>();
 builder.Services.AddScoped<IPedidoService, PedidoService>();
 builder.Services.AddScoped<IImportacaoService, ImportacaoService>();
 builder.Services.AddScoped<IPasswordHasher<Farmacia>, PasswordHasher<Farmacia>>();
+builder.Services.AddScoped<IPasswordHasher<Cliente>, PasswordHasher<Cliente>>();
 
 // 4. Configuração de Autenticação (Cookies para Login de Cliente/Farmácia)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -39,7 +44,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 // 5. Configuração de Session (para o Carrinho de Compras)
-builder.Services.AddDistributedMemoryCache();
+builder.Services.AddDistributedSqlServerCache(options =>
+{
+    options.ConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("Connection string DefaultConnection nÃ£o configurada.");
+    options.SchemaName = "dbo";
+    options.TableName = "SessionCache";
+});
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(30);
@@ -52,12 +63,23 @@ builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
 
-// Executa e popula o banco de dados na inicialização
-using (var scope = app.Services.CreateScope())
+if (comando != null)
 {
+    using var scope = app.Services.CreateScope();
+    if (comando == "--redefinir-senha-farmacia")
+    {
+        Environment.ExitCode = await ComandosManutencao.RedefinirSenhaFarmaciaAsync(scope.ServiceProvider);
+        return;
+    }
+
+    if (comando == "--preparar-demo" && !app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Dados de demonstraÃ§Ã£o sÃ³ podem ser criados em Development.");
+
     var context = scope.ServiceProvider.GetRequiredService<SaudeFacilDbContext>();
     await context.Database.MigrateAsync();
-    await DbInitializer.SeedAsync(context);
+    if (comando == "--preparar-demo")
+        await DbInitializer.SeedAsync(context);
+    return;
 }
 
 if (!app.Environment.IsDevelopment())

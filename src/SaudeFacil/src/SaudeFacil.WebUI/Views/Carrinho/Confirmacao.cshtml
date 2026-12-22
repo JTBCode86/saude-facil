@@ -1,9 +1,13 @@
-﻿@{
+﻿@model SaudeFacil.Domain.Entities.Pedido
+@{
     ViewData["Title"] = "Pedido Confirmado";
 }
 
 <div class="text-center py-5">
     <h1 class="text-success">🎉 Pedido Realizado com Sucesso!</h1>
-    <p class="fs-5">O número do seu pedido é: <strong>@ViewBag.PedidoId</strong></p>
+    <p class="fs-5">O número do seu pedido é: <strong>@Model.Numero</strong></p>
+    <p>Valor total: <strong>@Model.ValorTotal.ToString("C")</strong></p>
+    <p>Pagamento simulado: nenhuma cobrança foi realizada. O pedido está pendente.</p>
+    <p>Esta é uma simulação educativa. Nenhuma receita foi enviada ou validada.</p>
     <a asp-controller="Home" asp-action="Index" class="btn btn-success mt-3">Voltar à Página Inicial</a>
 </div>

@@ -50,12 +50,26 @@ public class RemedioRepository : IRemedioRepository
     public async Task<IEnumerable<Remedio>> ObterPorFarmaciaIdAsync(Guid farmaciaId) =>
         await _context.Remedios
             .Include(r => r.Avaliacoes)
-            .Where(r => r.FarmaciaId == farmaciaId && r.Ativo)
+            .Where(r => r.FarmaciaId == farmaciaId)
+            .OrderBy(r => r.Nome)
             .ToListAsync();
 
     public async Task AdicionarAsync(Remedio remedio) => await _context.Remedios.AddAsync(remedio);
 
     public void Atualizar(Remedio remedio) => _context.Remedios.Update(remedio);
+
+    public async Task SalvarAlteracoesAsync(Remedio remedio, int estoqueOriginal)
+    {
+        _context.Entry(remedio).Property(r => r.Estoque).OriginalValue = estoqueOriginal;
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new SaudeFacil.Domain.Exceptions.DomainException("O estoque foi alterado. Atualize a página e tente novamente.", ex);
+        }
+    }
 
     public async Task AdicionarAvaliacaoAsync(Avaliacao avaliacao)
     {
@@ -67,5 +81,28 @@ public class RemedioRepository : IRemedioRepository
     {
         await _context.Remedios.AddRangeAsync(remedios);
         await _context.SaveChangesAsync();
+    }
+
+    public async Task ImportarProdutosAsync(Guid farmaciaId, IReadOnlyList<ProdutoImportacao> produtos)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var categorias = await _context.Categorias.ToListAsync();
+        foreach (var nome in produtos.Select(p => p.Categoria).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!categorias.Any(c => c.Nome.Equals(nome, StringComparison.OrdinalIgnoreCase)))
+            {
+                var categoria = new Categoria(nome, "Categoria gerada via importação");
+                categorias.Add(categoria);
+                _context.Categorias.Add(categoria);
+            }
+        }
+        await _context.SaveChangesAsync();
+
+        var remedios = produtos.Select(p => new Remedio(farmaciaId,
+            categorias.First(c => c.Nome.Equals(p.Categoria, StringComparison.OrdinalIgnoreCase)).Id,
+            p.Nome, p.Descricao, p.Preco, p.Estoque, null, p.ExigeReceita));
+        await _context.Remedios.AddRangeAsync(remedios);
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 }

@@ -29,48 +29,26 @@ public class ContaController : Controller
     {
         if (!ModelState.IsValid) return View(dto);
 
-        try
+        var emailLimpo = dto.Email.Trim().ToLowerInvariant();
+
+        var farmacia = await _farmaciaService.AutenticarAsync(emailLimpo, dto.Senha);
+        if (farmacia != null)
         {
-            var emailLimpo = dto.Email.Trim().ToLower();
-
-            // Tenta autenticar Farmácia
-            var farmacia = await _farmaciaService.AutenticarAsync(emailLimpo, dto.Senha);
-            if (farmacia != null)
-            {
-                await CriarSessaoAutenticadaAsync(farmacia.Id.ToString(), farmacia.NomeFantasia, emailLimpo, "Farmacia");
-                TempData["Sucesso"] = $"Bem-vinda, {farmacia.NomeFantasia}!";
-                return RedirectToAction("Index", "Home");
-            }
-
-            // Tenta autenticar Cliente
-            var cliente = await _clienteService.AutenticarAsync(emailLimpo, dto.Senha);
-            if (cliente != null)
-            {
-                await CriarSessaoAutenticadaAsync(cliente.Id.ToString(), cliente.Nome, emailLimpo, "Cliente");
-                TempData["Sucesso"] = $"Bem-vindo, {cliente.Nome}!";
-                return RedirectToAction("Index", "Home");
-            }
-
-            // Diagnóstico exato do motivo da falha
-            var todasFarmacias = await _farmaciaService.ObterTodasAsync();
-            var farmaciaEncontrada = todasFarmacias.FirstOrDefault(f => f.Email != null && f.Email.Trim().ToLower() == emailLimpo);
-
-            if (farmaciaEncontrada == null)
-            {
-                ModelState.AddModelError(string.Empty, $"Diagnóstico: O e-mail '{dto.Email}' NÃO foi encontrado na tabela Farmacias.");
-            }
-            else
-            {
-                ModelState.AddModelError(string.Empty, $"Diagnóstico: E-mail encontrado! Mas a senha enviada '{dto.Senha}' não coincide com a cadastrada '{farmaciaEncontrada.SenhaHash}'.");
-            }
-
-            return View(dto);
+            await CriarSessaoAutenticadaAsync(farmacia.Id.ToString(), farmacia.NomeFantasia, emailLimpo, "Farmacia");
+            TempData["Sucesso"] = $"Bem-vinda, {farmacia.NomeFantasia}!";
+            return RedirectToAction("Index", "Home");
         }
-        catch (Exception ex)
+
+        var cliente = await _clienteService.AutenticarAsync(emailLimpo, dto.Senha);
+        if (cliente != null)
         {
-            ModelState.AddModelError(string.Empty, $"Erro: {ex.Message}");
-            return View(dto);
+            await CriarSessaoAutenticadaAsync(cliente.Id.ToString(), cliente.Nome, emailLimpo, "Cliente");
+            TempData["Sucesso"] = $"Bem-vindo, {cliente.Nome}!";
+            return RedirectToAction("Index", "Home");
         }
+
+        ModelState.AddModelError(string.Empty, "E-mail ou senha inválidos.");
+        return View(dto);
     }
 
     // GET: /Conta/CadastrarCliente

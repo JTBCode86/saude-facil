@@ -9,6 +9,7 @@ public class Cliente
     public string Cpf { get; private set; }
     public string Email { get; private set; }
     public string SenhaHash { get; private set; }
+    public bool SenhaProtegida { get; private set; }
     public string? Telefone { get; private set; }
     public Endereco Endereco { get; private set; }
     public DateTime DataCadastro { get; private set; }
@@ -30,6 +31,7 @@ public class Cliente
         Cpf = cpf;
         Email = email;
         SenhaHash = senhaHash;
+        SenhaProtegida = true;
         Telefone = telefone;
         Endereco = endereco ?? throw new ArgumentNullException(nameof(endereco));
         DataCadastro = DateTime.UtcNow;
@@ -38,5 +40,12 @@ public class Cliente
     public void AtualizarEndereco(Endereco novoEndereco)
     {
         Endereco = novoEndereco ?? throw new ArgumentNullException(nameof(novoEndereco));
+    }
+
+    public void AtualizarSenhaHash(string senhaHash)
+    {
+        if (string.IsNullOrWhiteSpace(senhaHash)) throw new ArgumentException("Senha é obrigatória.");
+        SenhaHash = senhaHash;
+        SenhaProtegida = true;
     }
 }

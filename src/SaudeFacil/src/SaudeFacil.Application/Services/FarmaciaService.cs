@@ -11,11 +11,12 @@ namespace SaudeFacil.Application.Services;
 public class FarmaciaService : IFarmaciaService
 {
     private readonly IFarmaciaRepository _farmaciaRepository;
-    private readonly PasswordHasher<object> _passwordHasher = new();
+    private readonly IPasswordHasher<Farmacia> _passwordHasher;
 
-    public FarmaciaService(IFarmaciaRepository farmaciaRepository)
+    public FarmaciaService(IFarmaciaRepository farmaciaRepository, IPasswordHasher<Farmacia> passwordHasher)
     {
         _farmaciaRepository = farmaciaRepository;
+        _passwordHasher = passwordHasher;
     }
 
     public async Task CadastrarAsync(CadastrarFarmaciaDto dto)
@@ -23,8 +24,8 @@ public class FarmaciaService : IFarmaciaService
         var emailLimpo = dto.Email.Trim().ToLower();
         var endereco = new Endereco(dto.Cep, dto.Logradouro, dto.Numero, dto.Complemento, dto.Bairro, dto.Cidade, dto.Estado);
 
-        var hash = _passwordHasher.HashPassword(new object(), dto.Senha);
-        var farmacia = new Farmacia(dto.NomeFantasia, dto.Cnpj, emailLimpo, hash, dto.Telefone, endereco);
+        var farmacia = new Farmacia(dto.NomeFantasia, dto.Cnpj, emailLimpo, "", dto.Telefone, endereco);
+        farmacia.SenhaHash = _passwordHasher.HashPassword(farmacia, dto.Senha);
 
         await _farmaciaRepository.AdicionarAsync(farmacia);
     }
@@ -46,8 +47,8 @@ public class FarmaciaService : IFarmaciaService
             dto.Estado
         );
 
-        var hash = _passwordHasher.HashPassword(new object(), dto.Senha);
-        var farmacia = new Farmacia(dto.NomeFantasia, dto.CNPJ, emailLimpo, hash, dto.Telefone, endereco);
+        var farmacia = new Farmacia(dto.NomeFantasia, dto.CNPJ, emailLimpo, "", dto.Telefone, endereco);
+        farmacia.SenhaHash = _passwordHasher.HashPassword(farmacia, dto.Senha);
 
         await _farmaciaRepository.AdicionarAsync(farmacia);
         return farmacia.Id;
@@ -63,40 +64,39 @@ public class FarmaciaService : IFarmaciaService
         // Tenta buscar por e-mail no repositório
         var farmacia = await _farmaciaRepository.ObterPorEmailAsync(emailLimpo);
 
-        // Fallback: se o ObterPorEmailAsync falhar no repositório, busca em memória
-        if (farmacia == null)
-        {
-            var todas = await _farmaciaRepository.ObterTodasAsync();
-            farmacia = todas.FirstOrDefault(f => f.Email != null && f.Email.Trim().ToLower() == emailLimpo);
-        }
-
         if (farmacia == null)
             return null;
 
-        // 1. Tenta validar via Hash
         try
         {
-            if (!string.IsNullOrEmpty(farmacia.SenhaHash))
+            var result = _passwordHasher.VerifyHashedPassword(farmacia, farmacia.SenhaHash, senha);
+            if (result == PasswordVerificationResult.SuccessRehashNeeded)
             {
-                var result = _passwordHasher.VerifyHashedPassword(new object(), farmacia.SenhaHash, senha);
-                if (result == PasswordVerificationResult.Success || result == PasswordVerificationResult.SuccessRehashNeeded)
-                {
-                    return farmacia;
-                }
+                farmacia.SenhaHash = _passwordHasher.HashPassword(farmacia, senha);
+                _farmaciaRepository.Atualizar(farmacia);
             }
+            return result == PasswordVerificationResult.Failed ? null : farmacia;
         }
-        catch
+        catch (FormatException)
         {
-            // Se o valor gravado não for um hash válido
+            return null;
         }
+    }
 
-        // 2. Fallback: Texto puro
-        if (farmacia.SenhaHash == senha)
-        {
-            return farmacia;
-        }
+    public async Task<bool> RedefinirSenhaAsync(string email, string senha)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("E-mail obrigatório.", nameof(email));
+        if (string.IsNullOrWhiteSpace(senha) || senha.Length < 8)
+            throw new ArgumentException("A senha deve ter pelo menos 8 caracteres.", nameof(senha));
 
-        return null;
+        var farmacia = await _farmaciaRepository.ObterPorEmailAsync(email.Trim().ToLowerInvariant());
+        if (farmacia == null)
+            return false;
+
+        farmacia.SenhaHash = _passwordHasher.HashPassword(farmacia, senha);
+        _farmaciaRepository.Atualizar(farmacia);
+        return true;
     }
 
     public async Task<IEnumerable<FarmaciaDto>> ObterTodasAsync()
