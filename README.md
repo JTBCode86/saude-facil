@@ -41,6 +41,9 @@ O comércio farmacêutico de bairro muitas vezes enfrenta desafios de visibilida
 
 2. **Busca Avançada de Medicamentos:**
    - Pesquisa por nome comercial ou princípio ativo com contagem e filtragem de resultados em tempo real.
+   - Comparação gráfica pública de produtos selecionados manualmente, com preços
+     cadastrados e disponibilidade. Não há identificação automática de equivalência:
+     confira apresentação, dosagem e quantidade. O preço não inclui frete.
 
 3. **Geolocalização de Farmácias ("Mais Próximas"):**
    - Mapeamento dinâmico e cálculo de distância (em km) a partir do local atual do usuário, listando endereço completo e botão de acesso direto ao catálogo da loja.

@@ -150,3 +150,46 @@ test('localização de referência e avaliações são identificadas corretament
         .getByRole('link', { name: 'Ver Catálogo' }).click();
     await expect(page.locator('main')).toContainText('Ainda sem avaliações');
 });
+
+test('visitante compara preços selecionados sem presumir equivalência', async ({ page }) => {
+    const base = process.env.SAUDEFACIL_BROWSER_URL || 'http://127.0.0.1:18770';
+    await page.goto(base);
+    await page.getByRole('link', { name: 'Comparar preços' }).click();
+    await expect(page.locator('main')).toContainText('não indica equivalência');
+    await page.getByLabel('Pesquisar produtos').fill('Dipirona Monidratada');
+    await page.getByRole('button', { name: 'Pesquisar' }).click();
+    const escolhas = page.locator('input[name=produtos]');
+    await expect(escolhas).toHaveCount(2);
+    const primeiroId = await escolhas.first().inputValue();
+    await escolhas.first().check();
+    await page.getByRole('button', { name: 'Comparar selecionados' }).click();
+    await expect(page.getByRole('alert').last()).toContainText('Selecione pelo menos dois');
+    await expect(page.locator('[data-comparacao-produto]')).toHaveCount(0);
+
+    const lojaMaisBarata = (await page.locator('.card-body').filter({ hasText: '6,90' })
+        .locator('p').first().innerText()).split(' — ')[0];
+    const outraLoja = (await page.locator('.card-body').filter({ hasText: '8,50' })
+        .locator('p').first().innerText()).split(' — ')[0];
+    await page.locator('input[name=produtos]').last().check();
+    await page.getByRole('button', { name: 'Comparar selecionados' }).click();
+    const barras = page.locator('[data-comparacao-produto]');
+    await expect(barras).toHaveCount(2);
+    await expect(barras.nth(0)).toContainText(lojaMaisBarata);
+    await expect(barras.nth(0)).toContainText('6,90');
+    await expect(barras.nth(0).locator('.progress-bar')).toHaveAttribute('style', 'width: 81.18%');
+    await expect(barras.nth(1)).toContainText(outraLoja);
+    await expect(barras.nth(1)).toContainText('8,50');
+    await expect(barras.nth(1).locator('.progress-bar')).toHaveAttribute('style', 'width: 100%');
+
+    await page.goto(`${base}/Home/CompararPrecos?comparar=true&produtos=invalido`);
+    await expect(page.getByRole('alert').last()).toContainText('produto inválido');
+    await expect(page.locator('[data-comparacao-produto]')).toHaveCount(0);
+    await page.goto(`${base}/Home/CompararPrecos?comparar=true&produtos=${primeiroId}&produtos=${primeiroId}`);
+    await expect(page.getByRole('alert').last()).toContainText('Selecione pelo menos dois');
+    await page.goto(`${base}/Home/CompararPrecos?comparar=true&produtos=${primeiroId}&produtos=00000000-0000-0000-0000-000000000001`);
+    await expect(page.getByRole('alert').last()).toContainText('não estão mais disponíveis');
+    await expect(page.locator('[data-comparacao-produto]')).toHaveCount(0);
+    await page.getByLabel('Pesquisar produtos').fill('produto que não existe');
+    await page.getByRole('button', { name: 'Pesquisar' }).click();
+    await expect(page.locator('main')).toContainText('Nenhum produto encontrado');
+});
