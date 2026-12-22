@@ -1,0 +1,97 @@
+@model SaudeFacil.WebUI.Models.ComparacaoPrecosViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Comparar preços";
+    var moeda = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+<div class="container py-3">
+    <h1 class="fw-bold text-teal mb-3">Comparar preços</h1>
+    <p>Pesquise e selecione pelo menos dois produtos para visualizar os preços cadastrados pelas farmácias.</p>
+    <div class="alert alert-warning">
+        A comparação não indica equivalência entre medicamentos. Confira nome, dosagem, apresentação e quantidade
+        antes de qualquer decisão. As informações cadastradas podem estar incompletas.
+    </div>
+    <p class="text-muted">Preços informados pelas farmácias; não incluem frete e podem mudar. O projeto é uma simulação educativa.</p>
+
+    <form asp-action="CompararPrecos" method="get" class="mb-4">
+        <label for="termo-comparacao" class="form-label fw-semibold">Pesquisar produtos</label>
+        <div class="d-flex gap-2">
+            <input id="termo-comparacao" class="form-control" type="search" name="termo" value="@Model.Termo"
+                   placeholder="Nome ou descrição do medicamento" />
+            <button type="submit" class="btn btn-sf-primary">Pesquisar</button>
+        </div>
+        <small class="text-muted">Para selecionar produtos diferentes, limpe a busca. Uma nova pesquisa limpa a seleção.</small>
+    </form>
+
+    @if (Model.Erro != null)
+    {
+        <div class="alert alert-danger" role="alert">@Model.Erro</div>
+    }
+    @if (Model.Comparados.Count > 0)
+    {
+        var maiorPreco = Model.Comparados.Max(p => p.Preco);
+        <section class="card shadow-sm border-0 rounded-3 mb-4" aria-labelledby="grafico-titulo">
+            <div class="card-body">
+                <h2 id="grafico-titulo" class="h4">Comparativo de preços</h2>
+                <p class="text-muted">Barras proporcionais ao maior preço selecionado.</p>
+                @foreach (var produto in Model.Comparados)
+                {
+                    var largura = (produto.Preco / maiorPreco * 100m).ToString("0.##", CultureInfo.InvariantCulture);
+                    <div class="mb-3" data-comparacao-produto>
+                        <div class="d-flex justify-content-between gap-2 flex-wrap">
+                            <span><strong>@produto.Nome</strong> — @produto.NomeFarmacia</span>
+                            <strong>@produto.Preco.ToString("C", moeda)</strong>
+                        </div>
+                        <div class="progress" aria-hidden="true">
+                            <div class="progress-bar bg-success" style="width: @(largura)%"></div>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(produto.Descricao))
+                        {
+                            <small class="text-muted d-block">@produto.Descricao</small>
+                        }
+                        <small class="text-muted">@(produto.Estoque > 0 ? "Em estoque" : "Sem estoque")</small>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <form asp-action="CompararPrecos" method="get">
+        <input type="hidden" name="termo" value="@Model.Termo" />
+        <input type="hidden" name="comparar" value="true" />
+        <fieldset>
+            <legend class="h4">Selecione os produtos</legend>
+            @if (Model.Produtos.Count == 0)
+            {
+                <p class="alert alert-info">Nenhum produto encontrado para esta busca.</p>
+            }
+            else
+            {
+                <div class="row g-3 mb-3">
+                    @foreach (var produto in Model.Produtos)
+                    {
+                        <div class="col-md-6">
+                            <div class="card h-100 shadow-sm border-0">
+                                <div class="card-body">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="produtos" value="@produto.Id"
+                                               id="produto-@produto.Id" checked="@Model.Selecionados.Contains(produto.Id)" />
+                                        <label class="form-check-label fw-bold" for="produto-@produto.Id">@produto.Nome</label>
+                                    </div>
+                                    <p class="mb-1">@produto.NomeFarmacia — @produto.BairroFarmacia</p>
+                                    @if (!string.IsNullOrWhiteSpace(produto.Descricao))
+                                    {
+                                        <p class="small text-muted mb-1">@produto.Descricao</p>
+                                    }
+                                    <p class="mb-0"><strong>@produto.Preco.ToString("C", moeda)</strong> · @(produto.Estoque > 0 ? "Em estoque" : "Sem estoque")</p>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <button type="submit" class="btn btn-sf-primary">Comparar selecionados</button>
+            }
+        </fieldset>
+    </form>
+</div>

@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using SaudeFacil.Application.Interfaces;
 using SaudeFacil.Application.Utils;
 using SaudeFacil.Infrastructure.Data;
+using SaudeFacil.WebUI.Models;
 
 namespace SaudeFacil.WebUI.Controllers;
 
@@ -48,6 +49,42 @@ public class HomeController : Controller
         ViewBag.TermoBusca = termo;
 
         return View(remedios);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> CompararPrecos(string? termo, string[]? produtos, bool comparar = false)
+    {
+        var resultados = (await _remedioService.BuscarRemediosAsync(termo, null))
+            .OrderBy(r => r.Nome).ThenBy(r => r.NomeFarmacia).ToList();
+        var modelo = new ComparacaoPrecosViewModel { Termo = termo, Produtos = resultados };
+        if (!comparar)
+            return View(modelo);
+
+        foreach (var produto in produtos ?? [])
+        {
+            if (!Guid.TryParse(produto, out var id) || id == Guid.Empty)
+            {
+                modelo.Erro = "A sele\u00e7\u00e3o cont\u00e9m um produto inv\u00e1lido. Escolha os produtos novamente.";
+                return View(modelo);
+            }
+            modelo.Selecionados.Add(id);
+        }
+
+        if (modelo.Selecionados.Count < 2)
+        {
+            modelo.Erro = "Selecione pelo menos dois produtos diferentes para comparar.";
+            return View(modelo);
+        }
+
+        var selecionados = resultados.Where(r => modelo.Selecionados.Contains(r.Id))
+            .OrderBy(r => r.Preco).ThenBy(r => r.Nome).ThenBy(r => r.NomeFarmacia).ToList();
+        if (selecionados.Count != modelo.Selecionados.Count)
+        {
+            modelo.Erro = "Um ou mais produtos n\u00e3o est\u00e3o mais dispon\u00edveis nesta busca. Atualize sua sele\u00e7\u00e3o.";
+            return View(modelo);
+        }
+        modelo.Comparados = selecionados;
+        return View(modelo);
     }
 
     [HttpGet]
