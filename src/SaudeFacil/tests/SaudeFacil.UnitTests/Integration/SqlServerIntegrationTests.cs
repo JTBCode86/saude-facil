@@ -333,4 +333,85 @@ public class SqlServerIntegrationTests
             await db.Database.EnsureDeletedAsync();
         }
     }
+
+    [SqlServerFact]
+    public async Task CompraNaoSobrescreveAlteracaoSimultaneaDoProduto()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await DbInitializer.SeedAsync(db);
+            var endereco = new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP");
+            var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash", null, endereco);
+            db.Clientes.Add(cliente);
+            await db.SaveChangesAsync();
+            var produtoId = await db.Remedios.Select(r => r.Id).FirstAsync();
+
+            await using var compra = new SaudeFacilDbContext(options);
+            var produto = await compra.Remedios.SingleAsync(r => r.Id == produtoId);
+            var estoqueOriginal = produto.Estoque;
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE Remedios SET Nome = 'Nome atualizado' WHERE Id = {produtoId}");
+            var pedido = new Pedido(cliente.Id, "Retirada", "PIX");
+            pedido.AdicionarItem(produto, 1);
+            new RemedioRepository(compra).Atualizar(produto);
+            await new PedidoRepository(compra).AdicionarAsync(pedido);
+
+            db.ChangeTracker.Clear();
+            var salvo = await db.Remedios.SingleAsync(r => r.Id == produtoId);
+            Assert.Equal("Nome atualizado", salvo.Nome);
+            Assert.Equal(estoqueOriginal - 1, salvo.Estoque);
+            Assert.Equal(1, await db.Pedidos.CountAsync());
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    public async Task CompraRejeitaProdutoAlteradoEnquantoPedidoEraPreparado()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await DbInitializer.SeedAsync(db);
+            var endereco = new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP");
+            var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash", null, endereco);
+            db.Clientes.Add(cliente);
+            await db.SaveChangesAsync();
+            var produtos = await db.Remedios.AsNoTracking().Take(3).ToListAsync();
+            Assert.Equal(3, produtos.Count);
+
+            for (var i = 0; i < produtos.Count; i++)
+            {
+                var produtoId = produtos[i].Id;
+                await using var compra = new SaudeFacilDbContext(options);
+                var produto = await compra.Remedios.SingleAsync(r => r.Id == produtoId);
+                var pedido = new Pedido(cliente.Id, "Retirada", "PIX");
+                pedido.AdicionarItem(produto, 1);
+                new RemedioRepository(compra).Atualizar(produto);
+
+                if (i == 0)
+                    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Remedios SET Ativo = 0 WHERE Id = {produtoId}");
+                else if (i == 1)
+                    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Remedios SET Preco = Preco + 1 WHERE Id = {produtoId}");
+                else
+                    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Remedios SET ExigeReceita = CASE WHEN ExigeReceita = 1 THEN 0 ELSE 1 END WHERE Id = {produtoId}");
+
+                await Assert.ThrowsAsync<DomainException>(() => new PedidoRepository(compra).AdicionarAsync(pedido));
+                db.ChangeTracker.Clear();
+                Assert.Equal(produtos[i].Estoque, (await db.Remedios.SingleAsync(r => r.Id == produtoId)).Estoque);
+                Assert.Equal(0, await db.Pedidos.CountAsync());
+            }
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
 }

@@ -38,7 +38,7 @@ public class PedidoRepository : IPedidoRepository
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            throw new DomainException("O estoque foi alterado. Atualize o carrinho e tente novamente.", ex);
+            throw new DomainException("Um produto do pedido foi alterado. Atualize o carrinho e tente novamente.", ex);
         }
     }
 

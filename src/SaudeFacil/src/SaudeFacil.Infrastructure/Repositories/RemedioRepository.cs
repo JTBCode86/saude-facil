@@ -56,7 +56,7 @@ public class RemedioRepository : IRemedioRepository
 
     public async Task AdicionarAsync(Remedio remedio) => await _context.Remedios.AddAsync(remedio);
 
-    public void Atualizar(Remedio remedio) => _context.Remedios.Update(remedio);
+    public void Atualizar(Remedio remedio) => _context.Entry(remedio).Property(r => r.Estoque).IsModified = true;
 
     public async Task SalvarAlteracoesAsync(Remedio remedio, int estoqueOriginal)
     {
@@ -67,7 +67,7 @@ public class RemedioRepository : IRemedioRepository
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            throw new SaudeFacil.Domain.Exceptions.DomainException("O estoque foi alterado. Atualize a página e tente novamente.", ex);
+            throw new SaudeFacil.Domain.Exceptions.DomainException("O produto foi alterado. Atualize a página e tente novamente.", ex);
         }
     }
 
