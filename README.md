@@ -27,6 +27,9 @@ O **Saúde Fácil** é uma plataforma e marketplace web inteligente projetado pa
 
 O comércio farmacêutico de bairro muitas vezes enfrenta desafios de visibilidade digital frente às grandes redes. O **Saúde Fácil** resolve essa assimetria centralizando o catálogo e estoque de drogarias locais em um único portal interativo.
 
+A página **Sobre** apresenta a motivação e o contexto educacional do projeto,
+bem como os limites das simulações.
+
 ### Objetivos do Sistema:
 - **Para o Consumidor:** Encontrar medicamentos pelo menor preço, identificar drogarias mais próximas através de geolocalização por GPS/raio, gerenciar carrinho de compras e realizar checkout de forma simples.
 - **Para a Farmácia Parceira:** Painel exclusivo protegido por autenticação com funcionalidade de carregamento massivo de produtos (Excel/`.xlsx`), integrando seu estoque físico diretamente com a vitrine digital.
@@ -244,6 +247,20 @@ de um SQL Server **exclusivo para testes**, cujo usuário possa criar e apagar
 bancos. Cada teste cria e remove um banco com nome aleatório; nunca aponte para
 produção. O Compose padrão não publica a porta do SQL Server no host.
 O workflow de CI executa os testes com um SQL Server isolado e constrói a imagem.
+Ele gera um relatório Cobertura com Coverlet e o envia ao Codecov em um job
+separado; falhas no envio aparecem nesse job, sem alterar o resultado do job
+principal de testes. As regras de proteção da branch determinam quais jobs
+impedem o merge. O relatório mede os assemblies carregados pelos testes .NET,
+incluindo código gerado, e não mede a interface nem os testes de navegador.
+O envio sem token depende da configuração da organização e da ativação do
+repositório no Codecov; nenhuma credencial deve ser adicionada ao código.
+Para gerar o relatório localmente, use:
+
+```powershell
+dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj --collect "XPlat Code Coverage" --results-directory .\TestResults
+```
+
+O arquivo `coverage.cobertura.xml` é criado em uma subpasta de `TestResults`.
 Também executa testes de navegação com Playwright e Node.js 18 ou superior:
 
 ```powershell

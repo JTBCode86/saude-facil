@@ -35,8 +35,23 @@ jobs:
           done
           echo "SQL Server não ficou pronto a tempo."
           exit 1
-      - name: Testes .NET e SQL Server
-        run: dotnet test src/SaudeFacil/tests/SaudeFacil.UnitTests/SaudeFacil.UnitTests.csproj
+      - name: Testes .NET e SQL Server com cobertura
+        shell: bash
+        run: |
+          dotnet test src/SaudeFacil/tests/SaudeFacil.UnitTests/SaudeFacil.UnitTests.csproj \
+            --collect "XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage"
+          mapfile -d '' -t reports < <(find "$RUNNER_TEMP/coverage" -type f -name coverage.cobertura.xml -print0)
+          if [ "${#reports[@]}" -ne 1 ]; then
+            echo "Esperado exatamente um relatório Cobertura; encontrados: ${#reports[@]}."
+            exit 1
+          fi
+          cp -- "${reports[0]}" "$RUNNER_TEMP/coverage.cobertura.xml"
+      - name: Disponibilizar relatório de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-dotnet
+          path: ${{ runner.temp }}/coverage.cobertura.xml
+          if-no-files-found: error
       - name: Testes do chat
         run: node src/SaudeFacil/tests/chatbot.test.cjs
       - name: Instalar testes de navegador
@@ -64,3 +79,23 @@ jobs:
           node src/SaudeFacil/tests/login-rate-limit.test.cjs
       - name: Construir imagem
         run: docker build -t saude-facil-ci .
+
+  coverage:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cobertura-dotnet
+          path: coverage
+      - name: Enviar cobertura ao Codecov
+        uses: codecov/codecov-action@v5
+        env:
+          CODECOV_TOKEN: ""
+        with:
+          files: ./coverage/coverage.cobertura.xml
+          disable_search: true
+          disable_telem: true
+          plugins: noop
+          fail_ci_if_error: true
