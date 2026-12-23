@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using System.IO.Compression;
 using Microsoft.AspNetCore.Http;
 using Moq;
 using SaudeFacil.Application.Services;
@@ -9,6 +10,57 @@ namespace SaudeFacil.UnitTests.Application;
 
 public class ImportacaoServiceTests
 {
+    [Fact]
+    public async Task RejeitaArquivoVazio()
+    {
+        var (service, repo) = CriarServico();
+        using var stream = new MemoryStream();
+
+        var previa = await service.PrevisualizarAsync(new FormFile(stream, 0, 0, "arquivo", "estoque.xlsx"));
+
+        Assert.Empty(previa.Produtos);
+        Assert.Contains(previa.Erros, e => e.Contains("vazio"));
+        repo.Verify(r => r.ImportarProdutosAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyList<ProdutoImportacao>>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RejeitaConteudoCompactadoQueExcedeLimiteDescompactado()
+    {
+        var (service, _) = CriarServico();
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        using (var entry = zip.CreateEntry("conteudo", CompressionLevel.Optimal).Open())
+        {
+            var bloco = new byte[64 * 1024];
+            for (var i = 0; i < 801; i++) entry.Write(bloco);
+        }
+        stream.Position = 0;
+        var arquivo = new FormFile(stream, 0, stream.Length, "arquivo", "estoque.xlsx");
+
+        var previa = await service.PrevisualizarAsync(arquivo);
+
+        Assert.Empty(previa.Produtos);
+        Assert.Contains(previa.Erros, e => e.Contains("50 MB"));
+    }
+
+    [Fact]
+    public async Task RejeitaArquivoComMuitosItensCompactados()
+    {
+        var (service, _) = CriarServico();
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            for (var i = 0; i < 10001; i++) zip.CreateEntry($"item{i}");
+        }
+        stream.Position = 0;
+        var arquivo = new FormFile(stream, 0, stream.Length, "arquivo", "estoque.xlsx");
+
+        var previa = await service.PrevisualizarAsync(arquivo);
+
+        Assert.Empty(previa.Produtos);
+        Assert.Contains(previa.Erros, e => e.Contains("muitos itens"));
+    }
+
     [Fact]
     public async Task RejeitaArquivoAcimaDeCincoMegabytes()
     {

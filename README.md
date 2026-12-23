@@ -19,6 +19,7 @@
 - [Fluxo de informação](#fluxo-de-informação)
 - [Demonstrações por perfil](#demonstrações-por-perfil)
 - [Como executar](#como-executar)
+- [Estrutura do repositório](#estrutura-do-repositório)
 - [Testes e cobertura](#testes-e-cobertura)
 - [Trade-offs de arquitetura](#trade-offs-de-arquitetura)
 - [Utilização de IA](#utilização-de-ia)
@@ -112,6 +113,13 @@ Edição de estoque → produto atualizado → consulta de pedido pendente.
 
 ![Demonstração da farmácia editando estoque e consultando pedidos](docs/media/demo-farmacia.gif)
 
+### Comparação de preços
+
+Pesquisa → seleção manual → gráfico com preços cadastrados. A comparação é
+pública e não determina equivalência entre medicamentos.
+
+![Demonstração da pesquisa e comparação de preços em duas farmácias](docs/media/demo-comparacao.gif)
+
 ## Como executar
 
 ### Pré-requisitos
@@ -201,6 +209,32 @@ produtos são gravados em uma transação.
 texto aceitam ponto ou vírgula decimal, sem separador de milhar; células
 numéricas do Excel também são aceitas.
 
+## Estrutura do repositório
+
+```text
+.
+├── .github/workflows/ci.yml             # Integração contínua e cobertura
+├── .env.example                         # Exemplo de configuração local
+├── compose.yaml                         # Serviços de desenvolvimento
+├── Dockerfile                           # Imagem da aplicação
+├── docs/media/                          # Demonstrações e fluxo animado
+├── README.md
+└── src/SaudeFacil/
+    ├── SaudeFacil.sln
+    ├── src/
+    │   ├── SaudeFacil.Domain/           # Entidades, contratos e regras
+    │   ├── SaudeFacil.Application/      # Serviços e DTOs
+    │   ├── SaudeFacil.Infrastructure/   # Persistência e migrações
+    │   └── SaudeFacil.WebUI/            # Controllers, views e arquivos web
+    └── tests/
+        ├── SaudeFacil.UnitTests/        # Testes .NET e integração SQL
+        ├── browser/                     # Testes Playwright
+        ├── chatbot.test.cjs             # Testes do assistente
+        └── login-rate-limit.test.cjs    # Teste do limite de login
+```
+
+Arquivos gerados e configurações privadas locais foram omitidos da árvore.
+
 ## Testes e cobertura
 
 Na raiz, execute os testes .NET sem os de integração:
@@ -258,7 +292,9 @@ O teste de limite de login inicia sua própria instância em porta local livre:
 a cobertura processada para essa branch, que pode mudar a cada execução. O
 relatório mede os assemblies carregados pelos testes .NET e exclui
 `*.Designer.cs` e `*ModelSnapshot.cs` gerados em `Migrations`; as migrações
-permanecem incluídas. Não mede a interface nem os testes de navegador. O envio
+permanecem incluídas. O Codecov contabiliza separadamente linhas parcialmente
+cobertas, de modo que seu percentual pode diferir do total de linhas cobertas
+do Coverlet. Não mede a interface nem os testes de navegador. O envio
 ao Codecov acontece em job separado: suas falhas não alteram o job de testes;
 as regras de proteção da branch definem o que bloqueia o merge.
 

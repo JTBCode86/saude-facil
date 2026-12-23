@@ -38,6 +38,99 @@ public class SqlServerIntegrationTests
     }
 
     [SqlServerFact]
+    public async Task MigracoesVaziasPodemSerRevertidasEAplicadasNovamente()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            var quantidade = (await db.Database.GetAppliedMigrationsAsync()).Count();
+            Assert.True(quantidade > 0);
+
+            await db.GetService<IMigrator>().MigrateAsync("0");
+
+            Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
+            await db.Database.MigrateAsync();
+            Assert.Equal(quantidade, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Empty(await db.Pedidos.ToListAsync());
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    public async Task RepositoriosPersistemEBuscamCatalogoAvaliacaoEContas()
+    {
+        var options = CriarOpcoes();
+        await using var db = new SaudeFacilDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            var endereco = new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP");
+            var farmacia = new Farmacia("Farmácia", "12345678000199", "f@example.com", "hash", null, endereco);
+            var cliente = new Cliente("Cliente", "12345678900", "c@example.com", "hash", null, endereco);
+            var farmacias = new FarmaciaRepository(db);
+            var clientes = new ClienteRepository(db);
+            var categorias = new CategoriaRepository(db);
+            var remedios = new RemedioRepository(db);
+            await farmacias.AdicionarAsync(farmacia);
+            await clientes.AdicionarAsync(cliente);
+            var categoria = new Categoria("Categoria", null);
+            await categorias.AdicionarAsync(categoria);
+            var removida = new Categoria("Remover", null);
+            await categorias.AdicionarAsync(removida);
+            Assert.Equal(2, (await categorias.ObterTodasAsync()).Count);
+            Assert.NotNull(await categorias.ObterPorIdAsync(categoria.Id));
+            await categorias.RemoverAsync(removida.Id);
+            await categorias.RemoverAsync(removida.Id);
+            Assert.Null(await categorias.ObterPorIdAsync(removida.Id));
+            db.Entry(categoria).Property(c => c.Nome).CurrentValue = "Categoria editada";
+            await categorias.AtualizarAsync(categoria);
+
+            var produto = new Remedio(farmacia.Id, categoria.Id, "Produto A", "Busca especial", 10, 4, null, false);
+            var inativo = new Remedio(farmacia.Id, categoria.Id, "Produto B", null, 20, 2, null, false);
+            inativo.Desativar();
+            await remedios.AdicionarAsync(produto);
+            await remedios.AdicionarEmLoteAsync(new[] { inativo });
+            await remedios.AdicionarAvaliacaoAsync(new Avaliacao(produto.Id, cliente.Id, 4, "Bom"));
+            db.ChangeTracker.Clear();
+
+            Assert.Single(await farmacias.ObterTodasAsync());
+            Assert.Single(await farmacias.ObterPorBairroAsync("Centro"));
+            Assert.NotNull(await farmacias.ObterPorCnpjAsync(farmacia.CNPJ));
+            Assert.Equal(2, (await farmacias.ObterPorIdAsync(farmacia.Id))!.Remedios.Count);
+            var farmaciaSalva = await farmacias.ObterPorEmailAsync(farmacia.Email);
+            Assert.NotNull(farmaciaSalva);
+            farmaciaSalva.SenhaHash = "novo-hash";
+            farmacias.Atualizar(farmaciaSalva);
+            var clienteSalvo = await clientes.ObterPorIdAsync(cliente.Id);
+            Assert.NotNull(clienteSalvo);
+            clienteSalvo.AtualizarSenhaHash("novo-hash");
+            clientes.Atualizar(clienteSalvo);
+            db.ChangeTracker.Clear();
+            Assert.Equal("novo-hash", (await clientes.ObterPorEmailAsync(cliente.Email))!.SenhaHash);
+            Assert.Equal("novo-hash", (await farmacias.ObterPorEmailAsync(farmacia.Email))!.SenhaHash);
+
+            Assert.Equal("Categoria editada", (await categorias.ObterPorIdAsync(categoria.Id))!.Nome);
+            Assert.Single(await remedios.ObterTodosAsync());
+            Assert.Equal(2, (await remedios.ObterPorFarmaciaIdAsync(farmacia.Id)).Count());
+            Assert.Single(await remedios.BuscarPorNomeOuCategoriaAsync("especial", categoria.Id));
+            Assert.Empty(await remedios.BuscarPorNomeOuCategoriaAsync("especial", categoria.Id + 1));
+            var resultado = Assert.Single(await new RemedioService(remedios).BuscarRemediosAsync("Produto A", categoria.Id));
+            Assert.Equal(4, resultado.MediaAvaliacoes);
+            Assert.Equal("Farmácia", resultado.NomeFarmacia);
+            Assert.Equal("Categoria editada", resultado.CategoriaNome);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
     public async Task MigracaoCriaPartesAntigasSemAlterarEstoqueOuStatus()
     {
         var options = CriarOpcoes();

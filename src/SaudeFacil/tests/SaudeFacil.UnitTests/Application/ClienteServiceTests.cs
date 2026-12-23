@@ -3,6 +3,7 @@ using Moq;
 using SaudeFacil.Application.DTOs;
 using SaudeFacil.Application.Services;
 using SaudeFacil.Domain.Entities;
+using SaudeFacil.Domain.Exceptions;
 using SaudeFacil.Domain.Interfaces;
 using SaudeFacil.Domain.ValueObjects;
 
@@ -53,5 +54,38 @@ public class ClienteServiceTests
         Assert.NotEqual("senha123", cliente.SenhaHash);
         _repository.Verify(r => r.Atualizar(cliente), Times.Once);
         Assert.Same(cliente, await service.AutenticarAsync(cliente.Email, "senha123"));
+    }
+
+    [Fact]
+    public async Task Cadastro_RejeitaEmailExistenteAposNormalizacao()
+    {
+        var endereco = new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP");
+        var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash", null, endereco);
+        _repository.Setup(r => r.ObterPorEmailAsync(cliente.Email)).ReturnsAsync(cliente);
+        var service = new ClienteService(_repository.Object, _hasher);
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            service.CadastrarAsync(new CadastrarClienteDto { Email = " CLIENTE@example.com " }));
+        _repository.Verify(r => r.AdicionarAsync(It.IsAny<Cliente>()), Times.Never);
+        Assert.Null(await service.AutenticarAsync("ausente@example.com", "senha"));
+    }
+
+    [Fact]
+    public async Task Login_RehashNecessarioAtualizaSenha()
+    {
+        var endereco = new Endereco("12345678", "Rua", "1", null, "Centro", "Cidade", "SP");
+        var cliente = new Cliente("Cliente", "12345678900", "cliente@example.com", "hash-antigo", null, endereco);
+        _repository.Setup(r => r.ObterPorEmailAsync(cliente.Email)).ReturnsAsync(cliente);
+        var hasher = new Mock<IPasswordHasher<Cliente>>();
+        hasher.Setup(h => h.VerifyHashedPassword(cliente, "hash-antigo", "senha"))
+            .Returns(PasswordVerificationResult.SuccessRehashNeeded);
+        hasher.Setup(h => h.HashPassword(cliente, "senha")).Returns("hash-novo");
+
+        var resultado = await new ClienteService(_repository.Object, hasher.Object)
+            .AutenticarAsync(cliente.Email, "senha");
+
+        Assert.Same(cliente, resultado);
+        Assert.Equal("hash-novo", cliente.SenhaHash);
+        _repository.Verify(r => r.Atualizar(cliente), Times.Once);
     }
 }

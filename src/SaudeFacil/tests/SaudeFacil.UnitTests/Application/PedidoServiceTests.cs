@@ -11,6 +11,50 @@ namespace SaudeFacil.UnitTests.Application;
 public class PedidoServiceTests
 {
     [Theory]
+    [InlineData("itens")]
+    [InlineData("entrega")]
+    [InlineData("pagamento")]
+    [InlineData("produto")]
+    public async Task CriarPedido_RejeitaDadosInvalidosSemSalvar(string campo)
+    {
+        var (service, pedidos, cliente, remedio) = CriarServico();
+        var dto = CriarDto(cliente.Id, remedio.Id, 1);
+        switch (campo)
+        {
+            case "itens": dto.Itens.Clear(); break;
+            case "entrega": dto.TipoEntrega = "Inválido"; break;
+            case "pagamento": dto.FormaPagamento = "Inválido"; break;
+            case "produto": dto.Itens[0].RemedioId = Guid.NewGuid(); break;
+        }
+
+        await Assert.ThrowsAsync<DomainException>(() => service.CriarPedidoAsync(dto));
+        pedidos.Verify(r => r.AdicionarAsync(It.IsAny<Pedido>()), Times.Never);
+        Assert.Equal(2, remedio.Estoque);
+    }
+
+    [Fact]
+    public async Task CriarPedido_RejeitaClienteInexistente()
+    {
+        var (service, pedidos, _, remedio) = CriarServico();
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            service.CriarPedidoAsync(CriarDto(Guid.NewGuid(), remedio.Id, 1)));
+        pedidos.Verify(r => r.AdicionarAsync(It.IsAny<Pedido>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ConsultarPedido_VerificaProprietario()
+    {
+        var (service, pedidos, cliente, _) = CriarServico();
+        var pedido = new Pedido(cliente.Id, "Retirada", "PIX");
+        pedidos.Setup(r => r.ObterPorIdAsync(pedido.Id)).ReturnsAsync(pedido);
+
+        Assert.Same(pedido, await service.ObterPorClienteAsync(pedido.Id, cliente.Id));
+        Assert.Null(await service.ObterPorClienteAsync(pedido.Id, Guid.NewGuid()));
+        Assert.Null(await service.ObterPorClienteAsync(Guid.NewGuid(), cliente.Id));
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(3)]
     public async Task CriarPedido_RejeitaQuantidadeInvalidaOuSemEstoque(int quantidade)

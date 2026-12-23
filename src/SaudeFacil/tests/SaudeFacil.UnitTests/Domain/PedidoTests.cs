@@ -7,6 +7,19 @@ namespace SaudeFacil.UnitTests.Domain;
 public class PedidoTests
 {
     [Fact]
+    public void PedidoFinalizadoNaoAceitaNovosItens()
+    {
+        var pedido = new Pedido(Guid.NewGuid(), "Retirada", "PIX");
+        var produto = new Remedio(Guid.NewGuid(), 1, "Produto", null, 10, 4, null, false);
+        pedido.AdicionarItem(produto, 1);
+        pedido.FinalizarFarmacia(produto.FarmaciaId, "Concluido");
+
+        Assert.Throws<DomainException>(() => pedido.AdicionarItem(produto, 1));
+        Assert.Equal(3, produto.Estoque);
+        Assert.Single(pedido.Itens);
+    }
+
+    [Fact]
     public void AdicionarItem_DeveCalcularValorTotalEDeduzirEstoque()
     {
         // Arrange
