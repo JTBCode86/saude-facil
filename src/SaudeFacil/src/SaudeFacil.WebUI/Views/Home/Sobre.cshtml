@@ -1,70 +1,43 @@
-﻿@{
-    ViewData["Title"] = "Sobre Nós";
+@{
+    ViewData["Title"] = "Sobre o Saúde Fácil";
 }
 
 <div class="container py-5">
-    <!-- Cabeçalho da Página -->
     <div class="text-center mb-5">
         <h1 class="fw-bold text-dark">Sobre o <span class="text-teal">Saúde Fácil</span></h1>
-        <p class="text-muted lead">Conectando você às farmácias de bairro com os melhores preços e agilidade.</p>
+        <p class="text-muted lead">Tecnologia para aproximar pessoas e farmácias de bairro.</p>
     </div>
 
-    <!-- Seção de História / Propósito -->
-    <div class="row align-items-center mb-5">
-        <div class="col-lg-6 mb-4 mb-lg-0">
-            <h3 class="fw-bold mb-3 text-dark">Nossa Missão é Cuidar de Perto</h3>
-            <p class="text-secondary">
-                O <strong>Saúde Fácil</strong> nasceu com o propósito de valorizar o comércio local de saúde, aproximando os moradores das farmácias de bairro. Acreditamos que encontrar o medicamento ideal pelo preço justo não deve ser uma tarefa complicada.
-            </p>
-            <p class="text-secondary">
-                Através da nossa plataforma, unimos tecnologia de geolocalização e inventário em tempo real para que você encontre o que precisa no seu bairro, com rapidez e economia.
-            </p>
-        </div>
-        <div class="col-lg-6 text-center">
-            <div class="p-5 bg-light rounded-4 shadow-sm border">
-                <i class="bi bi-heart-pulse-fill text-teal display-1"></i>
-                <h4 class="fw-bold mt-3 text-dark">+ de 15 anos transformando</h4>
-                <p class="text-muted small mb-0">A experiência de compra e proximidade na saúde local.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Cards de Missão, Visão e Valores -->
     <div class="row g-4 mb-5">
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white text-center">
-                <div class="d-inline-flex p-3 rounded-circle bg-light text-teal mx-auto mb-3">
-                    <i class="bi bi-bullseye fs-3"></i>
-                </div>
-                <h4 class="fw-bold text-dark">Missão</h4>
-                <p class="text-muted small mb-0">
-                    Facilitar o acesso a medicamentos e produtos de saúde, fortalecendo as farmácias locais e oferecendo a melhor experiência de busca e proximidade para os clientes.
-                </p>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white text-center">
-                <div class="d-inline-flex p-3 rounded-circle bg-light text-teal mx-auto mb-3">
-                    <i class="bi bi-eye-fill fs-3"></i>
-                </div>
-                <h4 class="fw-bold text-dark">Visão</h4>
-                <p class="text-muted small mb-0">
-                    Ser a principal referência em marketplace de saúde de bairro, reconhecida pela inovação, transparência e pelo impacto positivo na economia local.
-                </p>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white text-center">
-                <div class="d-inline-flex p-3 rounded-circle bg-light text-teal mx-auto mb-3">
-                    <i class="bi bi-shield-check-fill fs-3"></i>
-                </div>
-                <h4 class="fw-bold text-dark">Valores</h4>
-                <p class="text-muted small mb-0">
-                    Transparência nas informações, proximidade com a comunidade, inovação tecnológica constante, ética e compromisso absoluto com a saúde e o bem-estar.
-                </p>
-            </div>
-        </div>
+        <section class="col-lg-6" aria-labelledby="sobre-projeto">
+            <h2 id="sobre-projeto" class="h3 fw-bold">O projeto</h2>
+            <p class="text-secondary">
+                O Saúde Fácil é um projeto educacional desenvolvido no contexto de aulas de inteligência artificial.
+                Ele explora a criação de uma plataforma web que reúne medicamentos e farmácias em um só lugar.
+            </p>
+            <p class="text-secondary">
+                A aplicação permite pesquisar produtos, comparar preços cadastrados e simular pedidos,
+                além de oferecer ferramentas para farmácias gerenciarem seus produtos e pedidos.
+            </p>
+        </section>
+        <section class="col-lg-6" aria-labelledby="sobre-motivacao">
+            <h2 id="sobre-motivacao" class="h3 fw-bold">Nossa motivação</h2>
+            <p class="text-secondary">
+                A ideia é facilitar a busca por informações de preços e localização e dar mais visibilidade
+                às farmácias de bairro, usando o desenvolvimento do projeto como oportunidade de aprendizado.
+            </p>
+            <p class="text-secondary">
+                Na comparação, os produtos são selecionados pelo usuário. O site não determina
+                equivalência entre medicamentos nem substitui orientação profissional.
+            </p>
+        </section>
     </div>
+
+    <section class="alert alert-info" aria-labelledby="sobre-simulacao">
+        <h2 id="sobre-simulacao" class="h5">Uma simulação educacional</h2>
+        <p class="mb-0">
+            Pagamentos e pedidos são simulados; receitas não são enviadas nem verificadas.
+            Não utilize dados pessoais ou receitas reais.
+        </p>
+    </section>
 </div>

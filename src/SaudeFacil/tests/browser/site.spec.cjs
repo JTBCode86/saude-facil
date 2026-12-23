@@ -193,3 +193,13 @@ test('visitante compara preços selecionados sem presumir equivalência', async 
     await page.getByRole('button', { name: 'Pesquisar' }).click();
     await expect(page.locator('main')).toContainText('Nenhum produto encontrado');
 });
+
+test('página sobre explica a motivação e os limites do projeto', async ({ page }) => {
+    const base = process.env.SAUDEFACIL_BROWSER_URL || 'http://127.0.0.1:18770';
+    await page.goto(`${base}/Home/Sobre`);
+    await expect(page.getByRole('heading', { name: 'O projeto' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nossa motivação' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('projeto educacional');
+    await expect(page.locator('main')).toContainText('Pagamentos e pedidos são simulados');
+    await expect(page.locator('main')).not.toContainText('15 anos');
+});
