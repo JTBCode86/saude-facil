@@ -1,285 +1,248 @@
-# 🏥 Saúde Fácil — Marketplace & Comparador de Medicamentos Local
+# Saúde Fácil
 
-![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-10.0-512BD4?style=for-the-badge&logo=dotnet)
-![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?style=for-the-badge&logo=bootstrap)
-![Entity Framework Core](https://img.shields.io/badge/Entity%20Framework-Core-512BD4?style=for-the-badge&logo=dotnet)
-![Status](https://img.shields.io/badge/Status-Conclu%C3%ADdo-brightgreen?style=for-the-badge)
+**Uma experiência educacional para aproximar clientes e farmácias de bairro.**
 
-O **Saúde Fácil** é uma plataforma e marketplace web inteligente projetado para aproximar os consumidores de farmácias e drogarias de bairro. A solução permite que usuários pesquisem, comparem preços em tempo real, verifiquem a proximidade geográfica de estabelecimentos físicos e efetuem compras com diferentes opções de entrega e pagamento, ao mesmo tempo em que oferece às farmácias um ecossistema simplificado para gestão e importação em lote de inventário.
+[![CI](https://github.com/JTBCode86/saude-facil/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JTBCode86/saude-facil/actions/workflows/ci.yml)
+[![Cobertura no Codecov](https://codecov.io/github/JTBCode86/saude-facil/graph/badge.svg?branch=main)](https://app.codecov.io/github/JTBCode86/saude-facil)
+![Licença não declarada](https://img.shields.io/badge/licen%C3%A7a-n%C3%A3o%20declarada-lightgrey)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
+![SQL Server 2022](https://img.shields.io/badge/SQL%20Server-2022-CC2927)
+![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)
 
----
+> **Projeto educacional:** pedidos, pagamentos e receitas são simulações.
+> Não use dados pessoais ou receitas reais.
 
-## 📌 Sumário
-- [Visão Geral e Proposta de Valor](#-visão-geral-e-proposta-de-valor)
-- [Principais Funcionalidades](#-principais-funcionalidades)
-- [Arquitetura e Tecnologias](#-arquitetura-e-tecnologias)
-- [Estrutura do Projeto](#-estrutura-do-projeto)
-- [Como Executar o Projeto](#-como-executar-o-projeto)
-  - [Pré-requisitos](#pré-requisitos)
-  - [Passo a Passo (VS Code / CLI / Visual Studio)](#passo-a-passo-vs-code--cli--visual-studio)
-  - [Configuração e Migração do Banco de Dados](#configuração-e-migração-do-banco-de-dados)
-- [Importação de Estoque em Lote (Farmácias)](#-importação-de-estoque-em-lote-farmácias)
-- [Autor](#-autor)
+## Sumário
 
----
+- [Visão geral do domínio](#visão-geral-do-domínio)
+- [Arquitetura](#arquitetura)
+- [Fluxo de informação](#fluxo-de-informação)
+- [Demonstrações por perfil](#demonstrações-por-perfil)
+- [Como executar](#como-executar)
+- [Testes e cobertura](#testes-e-cobertura)
+- [Trade-offs de arquitetura](#trade-offs-de-arquitetura)
+- [Utilização de IA](#utilização-de-ia)
+- [Licença e autoria](#licença-e-autoria)
 
-## 🎯 Visão Geral e Proposta de Valor
+## Visão geral do domínio
 
-O comércio farmacêutico de bairro muitas vezes enfrenta desafios de visibilidade digital frente às grandes redes. O **Saúde Fácil** resolve essa assimetria centralizando o catálogo e estoque de drogarias locais em um único portal interativo.
+O Saúde Fácil explora um catálogo compartilhado para ajudar clientes a localizar
+produtos e comparar preços cadastrados por farmácias de bairro.
 
-A página **Sobre** apresenta a motivação e o contexto educacional do projeto,
-bem como os limites das simulações.
+- **Visitante:** pesquisa por nome ou descrição, filtra por categoria, consulta
+  farmácias próximas e compara produtos escolhidos manualmente.
+- **Cliente:** cadastra-se, monta um carrinho, simula um pedido e consulta seu
+  histórico. O valor original do pedido é preservado após cancelamentos.
+- **Farmácia:** importa planilhas, consulta, edita ou desativa seus produtos e
+  acompanha apenas sua parte dos pedidos. Pode concluí-la ou cancelá-la; o
+  cancelamento devolve ao estoque somente os itens daquela farmácia.
 
-### Objetivos do Sistema:
-- **Para o Consumidor:** Encontrar medicamentos pelo menor preço, identificar drogarias mais próximas através de geolocalização por GPS/raio, gerenciar carrinho de compras e realizar checkout de forma simples.
-- **Para a Farmácia Parceira:** Painel exclusivo protegido por autenticação com funcionalidade de carregamento massivo de produtos (Excel/`.xlsx`), integrando seu estoque físico diretamente com a vitrine digital.
+Um pedido pode envolver várias farmácias, cada uma com status independente. O
+status geral permanece pendente enquanto alguma parte estiver pendente e pode
+ser parcialmente concluído. A comparação não determina equivalência entre
+medicamentos; confira nome, dosagem, apresentação e quantidade.
 
----
+**Fora do escopo:** cobrança e entrega reais; envio, armazenamento ou validação
+de receitas; orientação clínica; notificações automáticas; auditoria dedicada;
+e recuperação de senha por e-mail. O assistente responde com regras locais
+sobre o uso do site: não é uma IA conversacional nem fornece orientação médica.
 
-## ⚙️ Principais Funcionalidades
+## Arquitetura
 
-1. **Vitrine & Catálogo Dinâmico:**
-   - Exibição de medicamentos mais procurados, preços promocionais e detalhes do produto.
-   - Filtragem por categorias como *Analgésicos e Térmicos*, *Anti-inflamatórios*, *Vitaminas e Suplementos*.
-
-2. **Busca Avançada de Medicamentos:**
-   - Pesquisa por nome comercial ou princípio ativo com contagem e filtragem de resultados em tempo real.
-   - Comparação gráfica pública de produtos selecionados manualmente, com preços
-     cadastrados e disponibilidade. Não há identificação automática de equivalência:
-     confira apresentação, dosagem e quantidade. O preço não inclui frete.
-
-3. **Geolocalização de Farmácias ("Mais Próximas"):**
-   - Mapeamento dinâmico e cálculo de distância (em km) a partir do local atual do usuário, listando endereço completo e botão de acesso direto ao catálogo da loja.
-
-4. **Autenticação & Perfis Segregados:**
-   - Login unificado para clientes e estabelecimentos.
-   - Cadastro segregado para **Clientes** (dados pessoais e endereço de entrega) e **Farmácias** (dados corporativos e CNPJ).
-   - Limite de 10 envios de login por IP a cada janela de 10 minutos, incluindo
-     tentativas bem-sucedidas e inválidas. O limite é local à instância e reinicia
-     com a aplicação; usuários da mesma rede podem compartilhar o limite.
-     Atrás de proxy, o endereço visto pode ser o do proxy: para produção, configure
-     proxies confiáveis e um limitador compartilhado antes de depender dessa proteção.
-
-5. **Carrinho & Checkout Completo:**
-   - Gestão de itens na sacola de compras persistida em sessão.
-   - Histórico de pedidos disponível apenas ao cliente autenticado, com nome
-     e preço dos itens preservados no momento da compra. Em pedidos anteriores
-     à migração, o nome é preenchido com o nome cadastrado na data da migração.
-   - Cálculo automático de frete/taxas conforme modalidade (*Entrega Rápida Delivery*).
-   - Seleção da forma de pagamento e exibição de um número de pedido gerado
-     pelo banco de dados. Pedidos antigos recebem números na migração, sem
-     garantia de ordem cronológica; a sequência pode conter lacunas. A
-     integração com um provedor de pagamentos ainda não está implementada.
-   - Alterações concorrentes de estoque, preço, disponibilidade ou exigência
-     de receita durante a finalização impedem o pedido; atualize e tente novamente.
-   - Simulação educativa para medicamentos que exigem receita: nenhuma receita
-     é enviada, armazenada ou validada.
-
-6. **Módulo do Parceiro — Importação de Estoque em Lote:**
-   - Upload de planilhas Excel (`.xlsx`) com validação de colunas (*Nome, Categoria, Descricao, Preco, Estoque, ExigeReceita*).
-   - Consulta, edição e desativação dos produtos da própria farmácia.
-   - Acompanhamento dos próprios pedidos por farmácia, com conclusão ou
-     cancelamento definitivo; o cancelamento devolve somente os seus itens ao estoque.
-     Em pedidos com várias farmácias, cada uma gerencia sua parte. O status geral
-     permanece pendente até todas as partes terminarem e pode ser parcialmente concluído.
-     Pedidos antigos herdam o status anterior por farmácia, sem alterar o estoque.
-     O histórico mostra o valor original, sem recalcular cancelamentos.
-   - Associação e bloqueio automático do ID do estabelecimento por meio de *Claims* de segurança.
-
-7. **Assistente Virtual Local:**
-   - Aceita perguntas digitadas sobre o site e adapta respostas para visitantes,
-     clientes e farmácias. Usa regras locais, não uma IA conversacional.
-   - Não envia mensagens a serviços externos nem fornece orientação médica.
-
----
-
-## 🛠 Arquitetura e Tecnologias
-
-A aplicação segue o padrão arquitetural **MVC (Model-View-Controller)** sobre a plataforma .NET.
-
-* **Backend / Framework:** C# com .NET 10 SDK (ASP.NET Core MVC)
-* **Persistência / ORM:** Entity Framework Core
-* **Frontend:** Razor Views, HTML5, CSS3 e Bootstrap 5
-* **Algoritmos Especiais:** Cálculo de distâncias geográficas via fórmula de Haversine (`GeoUtils.cs`)
-* **Processamento de Arquivos:** Biblioteca de manipulação de planilhas `.xlsx` em C#
-* **Autenticação:** ASP.NET Core Identity / Claims-Based Authentication
-
----
-
-## 📁 Estrutura do Projeto
-
-```
-SaudeFacil/
-├── Dockerfile
-├── compose.yaml
-└── src/SaudeFacil/
-    ├── SaudeFacil.sln
-    ├── src/
-    │   ├── SaudeFacil.Domain/
-    │   ├── SaudeFacil.Application/
-    │   ├── SaudeFacil.Infrastructure/
-    │   └── SaudeFacil.WebUI/
-    └── tests/SaudeFacil.UnitTests/
+```mermaid
+flowchart LR
+    U["Cliente / farmácia"] --> WEB["WebUI: ASP.NET Core MVC + Razor"]
+    WEB --> APP["Application: serviços e DTOs"]
+    APP --> DOM["Domain: entidades e regras"]
+    APP --> INF["Infrastructure: EF Core e repositórios"]
+    INF --> DOM
+    INF --> DB[("SQL Server 2022")]
+    WEB --> DB
+    WEB --> KEYS[("Volume local: chaves de autenticação")]
+    CI["GitHub Actions"] --> CODECOV["Codecov: relatório Cobertura"]
 ```
 
----
+O diagrama mostra as principais dependências, não todas as chamadas: alguns
+controllers da WebUI consultam diretamente o contexto EF Core. O banco contém
+catálogo, contas, pedidos e sessões/carrinhos; o volume `data_keys` preserva
+as chaves usadas pelos cookies no Compose local. O navegador obtém Bootstrap e
+ícones por CDN; o assistente funciona no próprio navegador. O Codecov recebe
+relatórios de cobertura do CI, não mensagens do assistente.
 
-## 🚀 Como Executar o Projeto
+| Componente | Responsabilidade |
+| --- | --- |
+| `SaudeFacil.WebUI` | Controllers, autenticação por cookie e claims, Razor e interface. |
+| `SaudeFacil.Application` | Serviços, validação de casos de uso e DTOs. |
+| `SaudeFacil.Domain` | Entidades, estoque e regras de pedidos por farmácia. |
+| `SaudeFacil.Infrastructure` | EF Core, migrações, repositórios e SQL Server. |
+| `tests` | Testes .NET/SQL Server, testes JavaScript e Playwright. |
 
-### Docker Compose (desenvolvimento local)
+O repositório contém `Dockerfile` e `compose.yaml` na raiz; projetos e testes
+ficam em `src/SaudeFacil`.
 
-É necessário ter Docker Desktop com containers Linux e Docker Compose. O SQL Server
-Developer exige licença apropriada para desenvolvimento/testes e um ambiente
-compatível com sua imagem Linux x86-64.
+## Fluxo de informação
 
-Na raiz do repositório, copie `.env.example` para `.env` e preencha
-`MSSQL_SA_PASSWORD` com uma senha privada: pelo menos oito caracteres, com
-maiúsculas, minúsculas, números e símbolos. Para evitar problemas de
-interpretação na connection string e no arquivo `.env`, use letras, números e
-símbolos como `!`, `@`, `#`, `%` ou `-`, sem espaços. Não compartilhe nem
-versione `.env`.
+![Animação: farmácia importa estoque, cliente seleciona itens, aplicação valida, SQL Server salva e perfis consultam o resultado](docs/media/fluxo-pedido.gif)
 
-No PowerShell:
+1. A farmácia importa produtos e estoque; a prévia é validada antes da gravação.
+2. O cliente adiciona produtos ao carrinho, armazenado na sessão SQL.
+3. Na confirmação, o servidor consulta os produtos atuais, valida disponibilidade
+   e recalcula o valor. Pedido, itens e alteração de estoque são persistidos juntos;
+   conflitos de concorrência impedem a conclusão.
+4. O cliente vê a confirmação e o histórico; cada farmácia consulta sua parte.
+   Conclusão ou cancelamento é definitivo. O cancelamento atualiza o status e
+   devolve os itens correspondentes ao estoque.
+
+Não há trilha de auditoria dedicada nem envio automático de notificações.
+
+## Demonstrações por perfil
+
+Gravações curtas da aplicação real em ambiente isolado, com contas e dados
+fictícios. Os GIFs não representam pagamentos ou receitas reais.
+
+### Cliente
+
+Produto no catálogo → carrinho → confirmação simulada → histórico.
+
+![Demonstração do cliente adicionando um produto e confirmando um pedido simulado](docs/media/demo-cliente.gif)
+
+### Farmácia
+
+Edição de estoque → produto atualizado → consulta de pedido pendente.
+
+![Demonstração da farmácia editando estoque e consultando pedidos](docs/media/demo-farmacia.gif)
+
+## Como executar
+
+### Pré-requisitos
+
+- Docker com containers Linux e Docker Compose v2 para o ambiente local.
+- A imagem SQL Server 2022 Developer exige ambiente Linux x86-64 compatível e
+  licença apropriada para desenvolvimento/testes.
+- Para execução sem Docker ou testes .NET: SDK .NET 10.
+- Para testes JavaScript e de navegador: Node.js 18 ou superior; o CI usa Node 22.
+
+### Docker Compose
+
+Clone o repositório, entre na pasta e copie o exemplo de configuração:
 
 ```powershell
+git clone https://github.com/JTBCode86/saude-facil.git
+Set-Location .\saude-facil
 Copy-Item .env.example .env
-# Edite .env e defina MSSQL_SA_PASSWORD antes de continuar.
+# Edite .env e preencha MSSQL_SA_PASSWORD.
 docker compose up --build -d
 docker compose logs -f web
 ```
 
-Acesse <http://localhost:8080>. Para mudar a porta local, altere `WEB_PORT` no
-`.env` antes de subir os serviços. O SQL Server não é publicado no host.
-Para parar os serviços, execute `docker compose down`; o volume `sql_data`
-é preservado. **`docker compose down -v` apaga o banco e todos os seus dados.**
-O SQL Server usa a senha configurada na primeira inicialização do volume;
-alterar `.env` depois não altera a senha já armazenada no banco.
+`MSSQL_SA_PASSWORD` deve ter pelo menos oito caracteres, com maiúsculas,
+minúsculas, números e símbolos. Para evitar problemas no `.env` e na connection
+string, use letras, números e símbolos como `!`, `@`, `#`, `%` ou `-`, sem
+espaços. Não compartilhe nem versione o `.env`.
 
-O Compose é destinado apenas ao desenvolvimento local: usa HTTP, o ambiente
-`Development`, SQL Server Developer, a conta `sa` e um certificado do banco
-sem validação. Não o exponha na rede nem use esta configuração em produção.
-O serviço `preparar` aplica as migrações e insere dados de exemplo somente se
-todas as tabelas da aplicação estiverem vazias; a aplicação web não executa
-essas operações na inicialização. O pagamento e o fluxo de receitas são
-simulados. Não envie dados pessoais ou receitas reais.
+Acesse <http://localhost:8080>; `WEB_PORT` no `.env` altera a porta local.
+O SQL Server não é publicado no host. O serviço `preparar` aplica migrações e
+insere exemplos apenas quando as tabelas da aplicação estão vazias. As contas
+de farmácias de exemplo vêm desativadas: cadastre uma conta fictícia ou use o
+comando de redefinição abaixo.
 
-Carrinhos e sessões ficam no SQL Server; as chaves que protegem os cookies usam
-o volume `data_keys`. Ambos sobrevivem à recriação dos containers, respeitado
-o prazo de expiração da sessão. As chaves locais não são protegidas por um
-cofre e essa configuração não é apropriada para produção.
+Para parar e remover os containers, preservando volumes e dados:
 
-### Publicação
+```powershell
+docker compose down
+```
 
-O Compose acima não publica a aplicação na internet. A Vercel oferece execução
-de aplicações .NET em containers, conforme seu
-[guia de ASP.NET Core](https://vercel.com/kb/guide/dot-net-asp-net-on-vercel-with-docker),
-mas a publicação deste projeto precisa de configuração própria: endereço e porta
-da aplicação, SQL Server acessível e persistente, preparação controlada do banco
-e armazenamento durável das chaves de autenticação. O filesystem de uma função
-da Vercel não substitui os volumes locais do Compose. O limitador de login atual
-também é local à instância.
+**`docker compose down -v` apaga os volumes, inclusive o banco.** A senha do
+SQL Server é definida na primeira inicialização do volume; alterar o `.env`
+depois não altera a senha já armazenada.
 
-Um deploy ou preview bem-sucedido não garante que o domínio de produção aponte
-para ele. Em caso de 404, confira na Vercel o projeto, o domínio associado, o
-deployment de produção e seus logs. Não configure o Compose de desenvolvimento
-como ambiente público nem coloque credenciais no repositório.
+O Compose usa HTTP local, `Development`, SQL Server Developer, conta `sa` e
+certificado do banco sem validação. Não exponha essa configuração na rede nem
+a utilize em produção. O GitHub Pages hospeda conteúdo estático e não executa
+esta aplicação ASP.NET Core ou o SQL Server.
 
 ### Execução sem Docker
 
-### Pré-requisitos
-* [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) instalado na máquina.
-* IDE de sua preferência: [Visual Studio 2022](https://visualstudio.microsoft.com/) ou [VS Code](https://code.visualstudio.com/) (com a extensão C# Dev Kit).
-* SQL Server ou SQL Server LocalDB configurado na connection string.
+Configure um SQL Server de desenvolvimento e a connection string
+`ConnectionStrings__DefaultConnection` no ambiente. Na raiz:
 
-### Passo a Passo (VS Code / CLI / Visual Studio)
-
-1. **Clonar o Repositório:**
-   ```bash
-   git clone https://github.com/JTBCode86/saude-facil.git
-   cd saude-facil
-   cd src/SaudeFacil
-   ```
-
-2. **Restaurar Dependências:**
-   ```bash
-   dotnet restore
-   ```
-
-3. **Compilar a Aplicação:**
-   ```bash
-   dotnet build
-   ```
-
-4. **Preparar o banco de demonstração e executar:**
-   ```bash
-   dotnet run --project src/SaudeFacil.WebUI -- --preparar-demo
-   dotnet run --project src/SaudeFacil.WebUI
-   ```
-   Acesse a aplicação no navegador através do endereço informado no terminal (ex: `https://localhost:7xxx` ou `http://localhost:5xxx`).
-
----
-
-### Configuração e Migração do Banco de Dados
-
-A preparação de demonstração exige o ambiente `Development`; ela aplica as
-migrações e cria dados de exemplo apenas em um banco vazio. Para aplicar
-somente as migrações, sem criar dados de exemplo, a partir de `src/SaudeFacil`:
-
-```bash
-dotnet run --project src/SaudeFacil.WebUI -- --migrar
+```powershell
+dotnet restore .\src\SaudeFacil\SaudeFacil.sln
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --project .\src\SaudeFacil\src\SaudeFacil.WebUI -- --preparar-demo
+dotnet run --project .\src\SaudeFacil\src\SaudeFacil.WebUI
 ```
 
-Clientes cadastrados antes da migração ainda terão sua senha antiga no banco até
-o primeiro login bem-sucedido, quando ela será substituída por um hash. Novos
-cadastros já usam hash. Faça backup antes de atualizar e não execute versões
-antigas e novas simultaneamente; a versão anterior não autentica senhas migradas.
-Farmácias com hash válido continuam acessíveis. Senhas legadas em texto puro e
-contas de exemplo ficam desativadas até uma pessoa administradora redefini-las
-em um terminal interativo, sem colocar a senha na linha de comando:
+Use o endereço informado no terminal. Para aplicar apenas migrações, sem seed,
+execute `dotnet run --project .\src\SaudeFacil\src\SaudeFacil.WebUI -- --migrar`.
+Faça backup antes de atualizar bancos existentes; não execute versões antigas
+e novas simultaneamente.
+
+Clientes antigos mantêm a senha legada até o primeiro login bem-sucedido,
+quando ela é migrada para hash. Farmácias com senha legada e contas de exemplo
+ficam desativadas até a redefinição interativa. Com o banco do Compose ativo:
 
 ```powershell
 docker compose run --rm --no-deps web --redefinir-senha-farmacia
 ```
 
-O banco deve estar em execução. Sem Docker, use
-`dotnet run --project src/SaudeFacil.WebUI -- --redefinir-senha-farmacia`
-a partir de `src/SaudeFacil`.
+### Importação de estoque
 
-### Testes
+O arquivo `.xlsx` aceita até 5 MB, 5.000 linhas de produtos e 50 MB
+descompactados. A prévia identifica linhas inválidas e só os produtos válidos
+são importados após confirmação; ela expira após 30 minutos. Categorias e
+produtos são gravados em uma transação.
 
-Na raiz do repositório, execute:
+| Nome | Categoria | Descricao | Preco | Estoque | ExigeReceita |
+| --- | --- | --- | --- | --- | --- |
+| Produto Exemplo | Categoria Exemplo | Apresentação fictícia | 18.20 | 50 | false |
+
+`ExigeReceita` aceita `sim`, `não`, `true`, `false`, `1` ou `0`. Preços em
+texto aceitam ponto ou vírgula decimal, sem separador de milhar; células
+numéricas do Excel também são aceitas.
+
+## Testes e cobertura
+
+Na raiz, execute os testes .NET sem os de integração:
 
 ```powershell
-dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj
+dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj --filter 'FullyQualifiedName!~SqlServerIntegrationTests'
 node .\src\SaudeFacil\tests\chatbot.test.cjs
-dotnet build .\src\SaudeFacil\src\SaudeFacil.WebUI\SaudeFacil.WebUI.csproj
-node .\src\SaudeFacil\tests\login-rate-limit.test.cjs
 ```
 
-O teste de limite de login inicia uma instância temporária em uma porta local livre.
-Os testes de integração são ignorados se `SAUDEFACIL_TEST_SQLSERVER` não estiver
-definida. Para executá-los, configure essa variável com uma connection string
-de um SQL Server **exclusivo para testes**, cujo usuário possa criar e apagar
-bancos. Cada teste cria e remove um banco com nome aleatório; nunca aponte para
-produção. O Compose padrão não publica a porta do SQL Server no host.
-O workflow de CI executa os testes com um SQL Server isolado e constrói a imagem.
-Ele gera um relatório Cobertura com Coverlet e o envia ao Codecov em um job
-separado; falhas no envio aparecem nesse job, sem alterar o resultado do job
-principal de testes. As regras de proteção da branch determinam quais jobs
-impedem o merge. O relatório mede os assemblies carregados pelos testes .NET,
-excluindo os arquivos `*.Designer.cs` e `*ModelSnapshot.cs` gerados pelo EF
-Core em `Migrations`; as migrações propriamente ditas continuam incluídas.
-Ele não mede a interface nem os testes de navegador.
-O envio sem token depende da configuração da organização e da ativação do
-repositório no Codecov; nenhuma credencial deve ser adicionada ao código.
-Para gerar o relatório localmente, use:
+Os testes de integração precisam de um SQL Server **exclusivo para testes**,
+acessível pelo host, com permissão para criar e apagar bancos temporários.
+O Compose padrão não publica a porta SQL no host. Configure a connection string
+na sessão e execute:
+
+```powershell
+$env:SAUDEFACIL_TEST_SQLSERVER = Read-Host 'Connection string do SQL Server exclusivo para testes'
+dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj --filter 'FullyQualifiedName~SqlServerIntegrationTests'
+Remove-Item Env:\SAUDEFACIL_TEST_SQLSERVER
+```
+
+Nunca use banco de produção. Sem a variável, os testes de integração são
+ignorados; o CI usa um SQL Server isolado. O comando de cobertura abaixo inclui
+integração quando a variável estiver configurada:
 
 ```powershell
 dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj --collect "XPlat Code Coverage" --settings .\src\SaudeFacil\tests\SaudeFacil.UnitTests\coverlet.runsettings --results-directory .\TestResults
 ```
 
-O arquivo `coverage.cobertura.xml` é criado em uma subpasta de `TestResults`.
-Também executa testes de navegação com Playwright e Node.js 18 ou superior:
+O Coverlet cria `coverage.cobertura.xml` em uma subpasta de `TestResults`.
+Para testes de navegador, prepare uma base **exclusiva de testes** com
+permissão para criar e alterar tabelas. Em um terminal na raiz:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = Read-Host 'Connection string do banco exclusivo para navegador'
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:ASPNETCORE_URLS = 'http://127.0.0.1:18770'
+dotnet run --no-launch-profile --project .\src\SaudeFacil\src\SaudeFacil.WebUI -- --preparar-demo
+dotnet run --no-build --no-launch-profile --project .\src\SaudeFacil\src\SaudeFacil.WebUI
+```
+
+Em outro terminal, execute os testes. Para usar outro endereço local, configure
+`SAUDEFACIL_BROWSER_URL` nesse terminal:
 
 ```powershell
 Set-Location .\src\SaudeFacil\tests\browser
@@ -288,34 +251,50 @@ npx playwright install chromium
 npm test
 ```
 
-Para esses testes, prepare uma base **exclusiva de testes** com `--preparar-demo`
-e mantenha a aplicação disponível em `http://127.0.0.1:18770`. É possível
-informar outra URL local com `SAUDEFACIL_BROWSER_URL`.
+O teste de limite de login inicia sua própria instância em porta local livre:
+`node .\src\SaudeFacil\tests\login-rate-limit.test.cjs`, a partir da raiz.
 
----
+**Selos:** CI mostra o último resultado do workflow na `main`; Codecov mostra
+a cobertura processada para essa branch, que pode mudar a cada execução. O
+relatório mede os assemblies carregados pelos testes .NET e exclui
+`*.Designer.cs` e `*ModelSnapshot.cs` gerados em `Migrations`; as migrações
+permanecem incluídas. Não mede a interface nem os testes de navegador. O envio
+ao Codecov acontece em job separado: suas falhas não alteram o job de testes;
+as regras de proteção da branch definem o que bloqueia o merge.
 
-## 📊 Importação de Estoque em Lote (Farmácias)
+## Trade-offs de arquitetura
 
-Para que uma farmácia parceira consiga importar seus medicamentos via planilha Excel, a estrutura das colunas na folha de cálculo deve seguir exatamente o padrão abaixo:
+| Escolha | Benefício e custo | Em produção ou escala |
+| --- | --- | --- |
+| MVC e camadas em um único processo | Simples de executar e estudar; a WebUI também acessa o contexto EF diretamente. | Avaliar fronteiras, modularidade e testes adicionais conforme a necessidade. |
+| SQL Server e EF Core | Persistência transacional e controle de concorrência para pedidos; dependência de um banco SQL Server. | Planejar backups, migrações, disponibilidade e monitoramento. |
+| Sessões no SQL e chaves em volume local | Carrinho e cookies sobrevivem à recriação dos containers locais; as chaves não estão protegidas por um cofre. | Usar armazenamento compartilhado e proteção adequada de chaves. |
+| Limite de login em memória | Fácil de demonstrar; limite por IP é local à instância e reinicia com ela. | Configurar proxies confiáveis e limitador compartilhado. |
+| Comparação manual e chat por regras | Evita presumir equivalência ou fornecer orientação clínica; a cobertura das respostas é limitada. | Definir requisitos, avaliação e supervisão apropriados antes de ampliar o escopo. |
+| Pagamentos e receitas simulados | Permite estudar o fluxo sem processar cobranças ou documentos reais. | Integrações reais exigiriam segurança, privacidade e conformidade específicas. |
 
-São aceitos arquivos `.xlsx` de até 5 MB, 5.000 linhas de produtos e 50 MB
-descompactados. A prévia apresenta as linhas inválidas e os produtos válidos;
-somente após confirmação os válidos são importados. A prévia fica na sessão por
-até 30 minutos, e categorias e produtos são salvos em uma única transação.
-`ExigeReceita` aceita `sim`, `não`, `true`, `false`, `1` ou `0`.
-Preços em texto aceitam ponto ou vírgula como separador decimal, sem separador
-de milhar; células numéricas do Excel também são aceitas.
+O Compose e os dados de exemplo são apenas para desenvolvimento. Publicação
+externa exige infraestrutura própria, banco persistente, preparação controlada
+de migrações, gestão de segredos e revisão de segurança; não há deploy público
+configurado por este README.
 
-| Nome | Categoria | Descricao | Preco | Estoque | ExigeReceita |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Ibuprofeno 600mg | Anti-inflamatórios | Indicado para dores leves a moderadas. | 18.20 | 50 | false |
-| Vitamina D3 2.000 UI | Vitaminas e Suplementos | Auxilia no sistema imunológico. | 28.70 | 120 | false |
+## Utilização de IA
 
----
+O projeto foi desenvolvido em contexto educacional de aulas de IA. Assistentes
+de IA foram usados como apoio à análise, edição de código e documentação e
+elaboração de testes. Suas sugestões podem conter erros e não substituem o
+julgamento de quem mantém o projeto.
 
-## 👩‍💻 Autores
+Alterações devem receber revisão humana de requisitos, código e resultados,
+especialmente em regras de saúde, segurança e dados pessoais. Os testes .NET,
+SQL Server, JavaScript e Playwright descritos acima dão evidência verificável,
+mas não provam ausência de falhas. A pessoa mantenedora decide o que aceitar,
+executar e publicar e é responsável pelo uso e pela manutenção do sistema.
 
-Desenvolvido por **Gabrielle dos Santos Rodrigues**
-Supervisionado por **Jean Barbosa**  
-*Versão do Sistema: V.0.1*  
-*Ano de Documentação: 2026*
+## Licença e autoria
+
+Não há licença do projeto declarada na raiz do repositório; o selo não atribui
+uma licença. Dependências podem ter suas próprias licenças.
+
+Desenvolvido por **Gabrielle dos Santos Rodrigues**, supervisionado por
+**Jean Barbosa**. Projeto educacional, versão V.0.1, documentação de 2026.
