@@ -11,13 +11,14 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Iniciar SQL Server isolado
         shell: bash
         run: |
@@ -39,7 +40,9 @@ jobs:
         shell: bash
         run: |
           dotnet test src/SaudeFacil/tests/SaudeFacil.UnitTests/SaudeFacil.UnitTests.csproj \
-            --collect "XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage"
+            --collect "XPlat Code Coverage" \
+            --settings src/SaudeFacil/tests/SaudeFacil.UnitTests/coverlet.runsettings \
+            --results-directory "$RUNNER_TEMP/coverage"
           mapfile -d '' -t reports < <(find "$RUNNER_TEMP/coverage" -type f -name coverage.cobertura.xml -print0)
           if [ "${#reports[@]}" -ne 1 ]; then
             echo "Esperado exatamente um relatório Cobertura; encontrados: ${#reports[@]}."
@@ -47,7 +50,7 @@ jobs:
           fi
           cp -- "${reports[0]}" "$RUNNER_TEMP/coverage.cobertura.xml"
       - name: Disponibilizar relatório de cobertura
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: cobertura-dotnet
           path: ${{ runner.temp }}/coverage.cobertura.xml
@@ -84,8 +87,8 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
         with:
           name: cobertura-dotnet
           path: coverage

@@ -31,7 +31,11 @@
                         <li>@item.NomeProduto — @item.Quantidade × @item.PrecoUnitario.ToString("C")</li>
                     }
                 </ul>
-                <p class="fw-bold">Subtotal: @pedido.Itens.Sum(i => i.SubTotal).ToString("C")</p>
+                <p class="fw-bold">Subtotal original dos produtos: @pedido.Itens.Sum(i => i.SubTotal).ToString("C")</p>
+                @if (parte.Status == "Cancelado")
+                {
+                    <p class="text-muted">Os itens foram cancelados; o subtotal permanece como registro original.</p>
+                }
                 @if (parte.Status == "Pendente")
                 {
                     <form asp-action="FinalizarPedido" method="post" class="d-inline">

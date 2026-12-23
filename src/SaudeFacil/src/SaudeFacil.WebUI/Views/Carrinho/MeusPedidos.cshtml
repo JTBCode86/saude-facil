@@ -25,9 +25,13 @@
                             <li>@item.NomeProduto — @item.Quantidade × @item.PrecoUnitario.ToString("C")</li>
                         }
                     </ul>
+                    @if (parte.Status == "Cancelado")
+                    {
+                        <p class="text-muted">Os itens desta farmácia foram cancelados.</p>
+                    }
                 }
                 <p class="mb-0 fw-bold">Total original: @pedido.ValorTotal.ToString("C")</p>
-                <small class="text-muted">O total original não é recalculado após cancelamentos. Nenhuma cobrança é realizada.</small>
+                <small class="text-muted">O total original inclui eventual frete e não é recalculado após cancelamentos. Nenhuma cobrança é realizada.</small>
             </div>
         </div>
     }
