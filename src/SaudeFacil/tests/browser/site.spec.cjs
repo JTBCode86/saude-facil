@@ -121,9 +121,14 @@ test('farmácia revisa importação e gerencia seus produtos', async ({ page, br
     page.once('dialog', dialog => dialog.accept());
     await pedido.getByRole('button', { name: 'Cancelar e devolver estoque' }).click();
     await expect(page.locator('main')).toContainText('Pedido atualizado.');
-    await expect(page.locator('.card').filter({ hasText: 'Produto Importado' })).toContainText('Cancelado');
+    const pedidoCancelado = page.locator('.card').filter({ hasText: 'Produto Importado' });
+    await expect(pedidoCancelado).toContainText('Cancelado');
+    await expect(pedidoCancelado).toContainText('Subtotal original dos produtos:');
+    await expect(pedidoCancelado).toContainText('o subtotal permanece como registro original');
     await clientePagina.goto(`${base}/Carrinho/MeusPedidos`);
     await expect(clientePagina.locator('main')).toContainText('Farmácia Teste: Cancelado');
+    await expect(clientePagina.locator('main')).toContainText('Os itens desta farmácia foram cancelados.');
+    await expect(clientePagina.locator('main')).toContainText('O total original inclui eventual frete e não é recalculado');
     await clientePagina.goto(`${base}/Farmacia/Pedidos`);
     await expect(clientePagina).toHaveURL(/\/Conta\/AcessoNegado/);
     await clienteContexto.close();
@@ -202,4 +207,32 @@ test('página sobre explica a motivação e os limites do projeto', async ({ pag
     await expect(page.locator('main')).toContainText('projeto educacional');
     await expect(page.locator('main')).toContainText('Pagamentos e pedidos são simulados');
     await expect(page.locator('main')).not.toContainText('15 anos');
+});
+
+test('navegação e assistente funcionam com teclado em tela pequena', async ({ page }) => {
+    const base = process.env.SAUDEFACIL_BROWSER_URL || 'http://127.0.0.1:18770';
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.goto(base);
+
+    await page.keyboard.press('Tab');
+    const pular = page.getByRole('link', { name: 'Pular para o conteúdo principal' });
+    await expect(pular).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main')).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Menu de navegação' })).toHaveAttribute('aria-controls', 'navbarNav');
+
+    const assistente = page.getByRole('button', { name: 'Abrir assistente' });
+    await assistente.focus();
+    await page.keyboard.press('Enter');
+    await expect(assistente).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByLabel('Sua pergunta sobre o site')).toBeFocused();
+    const area = await page.locator('#sf-chat-box').boundingBox();
+    expect(area).not.toBeNull();
+    expect(area.x).toBeGreaterThanOrEqual(0);
+    expect(area.y).toBeGreaterThanOrEqual(0);
+    expect(area.x + area.width).toBeLessThanOrEqual(320);
+    expect(area.y + area.height).toBeLessThanOrEqual(480);
+    await page.keyboard.press('Escape');
+    await expect(assistente).toBeFocused();
+    await expect(assistente).toHaveAttribute('aria-expanded', 'false');
 });

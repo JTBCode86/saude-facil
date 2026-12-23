@@ -168,6 +168,22 @@ o volume `data_keys`. Ambos sobrevivem à recriação dos containers, respeitado
 o prazo de expiração da sessão. As chaves locais não são protegidas por um
 cofre e essa configuração não é apropriada para produção.
 
+### Publicação
+
+O Compose acima não publica a aplicação na internet. A Vercel oferece execução
+de aplicações .NET em containers, conforme seu
+[guia de ASP.NET Core](https://vercel.com/kb/guide/dot-net-asp-net-on-vercel-with-docker),
+mas a publicação deste projeto precisa de configuração própria: endereço e porta
+da aplicação, SQL Server acessível e persistente, preparação controlada do banco
+e armazenamento durável das chaves de autenticação. O filesystem de uma função
+da Vercel não substitui os volumes locais do Compose. O limitador de login atual
+também é local à instância.
+
+Um deploy ou preview bem-sucedido não garante que o domínio de produção aponte
+para ele. Em caso de 404, confira na Vercel o projeto, o domínio associado, o
+deployment de produção e seus logs. Não configure o Compose de desenvolvimento
+como ambiente público nem coloque credenciais no repositório.
+
 ### Execução sem Docker
 
 ### Pré-requisitos
@@ -251,13 +267,15 @@ Ele gera um relatório Cobertura com Coverlet e o envia ao Codecov em um job
 separado; falhas no envio aparecem nesse job, sem alterar o resultado do job
 principal de testes. As regras de proteção da branch determinam quais jobs
 impedem o merge. O relatório mede os assemblies carregados pelos testes .NET,
-incluindo código gerado, e não mede a interface nem os testes de navegador.
+excluindo os arquivos `*.Designer.cs` e `*ModelSnapshot.cs` gerados pelo EF
+Core em `Migrations`; as migrações propriamente ditas continuam incluídas.
+Ele não mede a interface nem os testes de navegador.
 O envio sem token depende da configuração da organização e da ativação do
 repositório no Codecov; nenhuma credencial deve ser adicionada ao código.
 Para gerar o relatório localmente, use:
 
 ```powershell
-dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj --collect "XPlat Code Coverage" --results-directory .\TestResults
+dotnet test .\src\SaudeFacil\tests\SaudeFacil.UnitTests\SaudeFacil.UnitTests.csproj --collect "XPlat Code Coverage" --settings .\src\SaudeFacil\tests\SaudeFacil.UnitTests\coverlet.runsettings --results-directory .\TestResults
 ```
 
 O arquivo `coverage.cobertura.xml` é criado em uma subpasta de `TestResults`.

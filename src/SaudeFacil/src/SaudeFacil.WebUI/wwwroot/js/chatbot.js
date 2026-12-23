@@ -100,6 +100,12 @@
         });
         toggle.addEventListener("click", function () { abrir(box.classList.contains("d-none")); });
         document.getElementById("sf-chat-close-btn").addEventListener("click", function () { abrir(false); });
+        box.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                abrir(false);
+            }
+        });
         form.addEventListener("submit", function (event) {
             event.preventDefault();
             enviar(input.value);
